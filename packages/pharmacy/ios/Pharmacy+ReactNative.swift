@@ -100,7 +100,7 @@ extension IACore.Pharmacy {
     }
 }
 
-private extension IACore.Delivery {
+private extension IACore.Pharmacy.Delivery {
     var rnMap: [String: Any] {
         [
             "standard": [
@@ -155,7 +155,7 @@ private extension IACore.Delivery {
     }
 }
 
-private extension IACore.StatusContent {
+private extension IACore.Pharmacy.StatusContent {
     var rnMap: [String: Any] {
         [
             "label": nullable(label),
@@ -164,7 +164,7 @@ private extension IACore.StatusContent {
     }
 }
 
-private extension IACore.TimeOfDay {
+private extension IACore.Pharmacy.TimeOfDay {
     var rnMap: [String: Any] {
         [
             "start": start,
@@ -173,7 +173,7 @@ private extension IACore.TimeOfDay {
     }
 }
 
-private extension IACore.DeliveryPrice {
+private extension IACore.Pharmacy.DeliveryPrice {
     var rnMap: [String: Any] {
         [
             "cost": nullable(cost),
@@ -183,7 +183,7 @@ private extension IACore.DeliveryPrice {
     }
 }
 
-private extension IACore.DeliveryLimit {
+private extension IACore.Pharmacy.DeliveryLimit {
     var rnMap: [String: Any] {
         [
             "zipCodes": zipCodes,
