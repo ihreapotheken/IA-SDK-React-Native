@@ -12,6 +12,12 @@ name: Native SDK from branch
 # PAT, STRAPI_{DEV,STAGING,PROD}_TOKEN, CARDLINK_{CUSTOMER,REPORT}_KEY_{DEBUG,DEV,RELEASE},
 # IASDK_{FILE_SERVICE,LOGGER_ENCRYPTION,SSL_PINNING_DEACTIVATION,REMOTE_CONFIGURATION_SECRET}_KEY,
 # NETRC_USER, NETRC_TOKEN, APPSDK_ACCESS_KEY.
+#
+# With `deploy: true` the demo app built against the branch SDK is delivered to
+# Firebase App Tester (Android) and TestFlight (iOS) via the same scripts as the
+# Demo App Deploy workflow, instead of only being verify-built. Deploy also needs
+# ANDROID_FIREBASE_DISTRIBUTION_SERVICE_CREDENTIALS, ANDROID_SIGNING_KEY_DATA_BASE64
+# and ANDROID_SIGNING_KEY_PROPERTIES; iOS signing is resident on the runner.
 
 on:
   workflow_dispatch:
@@ -33,6 +39,10 @@ on:
         description: 'Also build the example app to verify linkage'
         type: boolean
         default: true
+      deploy:
+        description: 'Deploy the demo app (built against the branch SDK) to Firebase App Tester (Android) & TestFlight (iOS) instead of only verifying'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -50,7 +60,8 @@ env:
 jobs:
   native-from-branch:
     runs-on: [self-hosted, macOS]
-    timeout-minutes: 75
+    # Deploy builds (Release archive + TestFlight upload) take longer than a verify build.
+    timeout-minutes: 90
     steps:
       - name: Checkout wrapper
         uses: actions/checkout@v4
@@ -112,7 +123,7 @@ jobs:
         run: bash scripts/ci/build-native.sh
 
       - name: Build example app (verify linkage)
-        if: ${{ github.event.inputs.build_example != 'false' }}
+        if: ${{ github.event.inputs.deploy != 'true' && github.event.inputs.build_example != 'false' }}
         env:
           APPSDK_ACCESS_KEY: ${{ secrets.APPSDK_ACCESS_KEY }}
         run: |
@@ -130,6 +141,31 @@ jobs:
                 -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build )
           fi
 
+      # Deploy the demo app built against the just-wired branch SDK, reusing the
+      # same scripts as the Demo App Deploy workflow (Firebase App Tester for
+      # Android, TestFlight for iOS). iOS signing is resident on the self-hosted
+      # runner, as in Demo App Deploy.
+      - name: Deploy demo app (built against the branch SDK)
+        if: ${{ github.event.inputs.deploy == 'true' }}
+        env:
+          APPSDK_ACCESS_KEY: ${{ secrets.APPSDK_ACCESS_KEY }}
+          ANDROID_FIREBASE_DISTRIBUTION_SERVICE_CREDENTIALS: ${{ secrets.ANDROID_FIREBASE_DISTRIBUTION_SERVICE_CREDENTIALS }}
+          ANDROID_SIGNING_KEY_DATA_BASE64: ${{ secrets.ANDROID_SIGNING_KEY_DATA_BASE64 }}
+          ANDROID_SIGNING_KEY_PROPERTIES: ${{ secrets.ANDROID_SIGNING_KEY_PROPERTIES }}
+        run: |
+          set -euo pipefail
+          echo "APPSDK_ACCESS_KEY=${APPSDK_ACCESS_KEY}" > example/.secrets
+          if [ "$PLATFORM" = all ] || [ "$PLATFORM" = android ]; then
+            echo "$ANDROID_FIREBASE_DISTRIBUTION_SERVICE_CREDENTIALS" | base64 --decode > example/android/app/fb-distribution-service-credentials.json
+            echo "$ANDROID_SIGNING_KEY_DATA_BASE64" | base64 --decode > example/android/app/demo.jks
+            echo "$ANDROID_SIGNING_KEY_PROPERTIES" > example/android/app/key.properties
+          fi
+          case "$PLATFORM" in
+            all) sh scripts/deploy-demo.sh ;;
+            android) sh scripts/deploy-demo-android.sh ;;
+            ios) sh scripts/deploy-demo-ios.sh ;;
+          esac
+
       - name: Summary
         if: always()
         run: |
@@ -144,3 +180,4 @@ jobs:
         run: |
           git checkout -- .env 2>/dev/null || true
           rm -f example/.secrets
+          rm -f example/android/app/demo.jks example/android/app/key.properties example/android/app/fb-distribution-service-credentials.json
