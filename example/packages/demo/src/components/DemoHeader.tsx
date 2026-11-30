@@ -2,6 +2,7 @@ import { Platform, StyleSheet, Text, View } from 'react-native';
 import { IaSdkInitializationState } from '@ihreapotheken/ia-sdk-core';
 import {
   ANDROID_APPSDK_VERSION,
+  IA_NATIVE_BRANCH,
   IOS_APPSDK_VERSION,
   SERVER_ENVIRONMENT,
   SERVER_ENVIRONMENT_LABEL,
@@ -14,6 +15,9 @@ import {
 const platformLine = `React Native · ${Platform.OS === 'ios' ? 'iOS' : 'Android'} AppSDK ${
   Platform.OS === 'ios' ? IOS_APPSDK_VERSION : ANDROID_APPSDK_VERSION
 } · ${SERVER_ENVIRONMENT_LABEL} (${SERVER_ENVIRONMENT})`;
+
+// Only set for a "Native SDK from branch" CI build; empty for normal released builds.
+const nativeBranchLine = IA_NATIVE_BRANCH ? `Native SDK branch · ${IA_NATIVE_BRANCH}` : '';
 
 const stateLabels: Record<IaSdkInitializationState, string> = {
   [IaSdkInitializationState.Uninitialized]: 'Not initialized',
@@ -48,6 +52,7 @@ export function DemoHeader({
         </View>
       </View>
       <Text style={styles.platform}>{platformLine}</Text>
+      {nativeBranchLine ? <Text style={styles.platform}>{nativeBranchLine}</Text> : null}
     </View>
   );
 }

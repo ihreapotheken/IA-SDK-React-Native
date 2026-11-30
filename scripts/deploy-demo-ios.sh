@@ -13,6 +13,11 @@ PROJECT_DIR="$SCRIPT_DIR/.."
 # Setup the environment variables.
 source $SCRIPT_DIR/dev-env-setup.sh
 
+# Native SDK branch this build is compiled against, surfaced in the demo header (metro reads
+# process.env.IA_NATIVE_BRANCH). The "Native SDK from branch" CI job exports IOS_BRANCH;
+# empty for a normal released build.
+export IA_NATIVE_BRANCH="${IA_NATIVE_BRANCH:-${IOS_BRANCH:-}}"
+
 # Keep the app display name in step with the configured server environment.
 # Abort on failure, so a build is never distributed under the wrong label.
 sh $SCRIPT_DIR/sync-app-label.sh || exit 1

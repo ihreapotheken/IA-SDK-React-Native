@@ -41,6 +41,9 @@ fs.writeFileSync(generatedPath, [
   `export const IA_E2E = ${process.env.IA_E2E === 'true' || envVars.IA_E2E === 'true'};`,
   `export const SERVER_ENVIRONMENT = '${serverEnvironment}';`,
   `export const SERVER_ENVIRONMENT_LABEL = '${serverEnvironmentLabel}';`,
+  // Native SDK branch a "Native SDK from branch" CI build was compiled against
+  // (empty for a normal released build). The CI deploy step exports it.
+  `export const IA_NATIVE_BRANCH = '${process.env.IA_NATIVE_BRANCH || envVars.IA_NATIVE_BRANCH || ''}';`,
   '',
 ].join('\n'));
 const packagesDir = path.resolve(root, 'packages');
