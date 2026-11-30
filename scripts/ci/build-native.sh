@@ -44,12 +44,25 @@ build_ios() {
   sha="$(git -C "$DEV_IOS_DIR" rev-parse --short HEAD)"
   stage="$HOME/.cache/ia-native/ios/$sha"
   if [ -f "$stage/VERSION" ]; then
-    NATIVE_VERSION="$(cat "$stage/VERSION")"
-    say "iOS: reusing cached XCFrameworks $NATIVE_VERSION ($sha)"
+    say "iOS: reusing cached XCFrameworks ($(cat "$stage/VERSION")) from $sha, labeling $NATIVE_VERSION"
   else
     say "iOS: building XCFrameworks $NATIVE_VERSION from $sha"
     DEV_IOS_DIR="$DEV_IOS_DIR" NATIVE_VERSION="$NATIVE_VERSION" STAGE="$stage" \
       bash scripts/ci/stage-ios-sdk.sh
+  fi
+  # The cache is keyed by the dev-ios commit, so its compiled XCFrameworks (and the
+  # version-agnostic binary SwiftPM package) are the same build whatever timestamp
+  # first populated it. Re-stamp the version-bearing bits (podspecs + marker) to THIS
+  # run's version so the iOS SDK label matches Android's for the same run.
+  local cached_ver esc_ver ps
+  cached_ver="$(cat "$stage/VERSION" 2>/dev/null || true)"
+  if [ -n "$cached_ver" ] && [ "$cached_ver" != "$NATIVE_VERSION" ]; then
+    esc_ver="$(printf '%s' "$cached_ver" | sed 's/[][\.*^$/]/\\&/g')"
+    for ps in "$stage"/pods/*/*.podspec; do
+      [ -f "$ps" ] && sedi -E "s/$esc_ver/$NATIVE_VERSION/g" "$ps"
+    done
+    echo "$NATIVE_VERSION" > "$stage/VERSION"
+    say "iOS: re-stamped cached stage $cached_ver -> $NATIVE_VERSION"
   fi
   set_env_var IOS_APPSDK_VERSION "$NATIVE_VERSION" "$WRAPPER/.env"
   export_ci IA_LOCAL_PODS_DIR "$stage/pods"
