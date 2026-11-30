@@ -13,8 +13,13 @@ PROJECT_DIR="$SCRIPT_DIR/.."
 # Setup the environment variables.
 source $SCRIPT_DIR/dev-env-setup.sh
 
+# Native SDK branch this build is compiled against, surfaced in the demo header (metro reads
+# process.env.IA_NATIVE_BRANCH). The "Native SDK from branch" CI job exports ANDROID_BRANCH;
+# empty for a normal released build.
+export IA_NATIVE_BRANCH="${IA_NATIVE_BRANCH:-${ANDROID_BRANCH:-}}"
+
 # Change current working directory.
-cd "$PROJECT_DIR/" 
+cd "$PROJECT_DIR/"
 
 # Install any missing prerequisite dependencies.
 npm install
