@@ -34,7 +34,6 @@ import de.ihreapotheken.sdk.integrations.api.MockForceUpdateSettings
 import de.ihreapotheken.sdk.integrations.api.MockSdkFeaturesSettings
 import de.ihreapotheken.sdk.integrations.api.QaConfiguration
 import de.ihreapotheken.sdk.integrations.api.analytics.ExperimentalIaAnalyticsApi
-import de.ihreapotheken.sdk.integrations.api.analytics.IaAnalyticsConsentStatus
 import de.ihreapotheken.sdk.integrations.api.view.IaPrerequisiteActivity
 import de.ihreapotheken.sdk.integrations.api.view.IaSdkActivity
 import kotlinx.coroutines.CancellationException
@@ -417,11 +416,11 @@ class IaSdkCoreModule(
   }
 
   override fun resetAnalyticsConsent(promise: Promise) {
-    // Clearing the answer makes the legal screen ask again, as iOS's
+    // Clears the user's analytics answer so the legal screen asks again, as iOS's
     // resetAnalyticsConsent does. Before initialization the SDK ignores it.
     if (!IaSdkRuntime.requireInitialized(promise)) return
     runSdkCall("resetAnalyticsConsent", promise) {
-      IaSdk.setAnalyticsConsentStatus(IaAnalyticsConsentStatus.NOT_ANSWERED)
+      IaSdk.resetAnalyticsConsent()
       null
     }
   }
