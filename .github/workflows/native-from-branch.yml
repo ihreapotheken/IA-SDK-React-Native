@@ -21,28 +21,30 @@ name: Native SDK from branch
 
 on:
   workflow_dispatch:
+    # To build a native SDK from a branch, wire it into this wrapper, and ship it:
+    # set `platform` + the branch, and turn `deploy` on. The rest can stay default.
     inputs:
       platform:
-        description: 'Which native SDK(s) to build'
+        description: 'Native SDK(s) to build from a branch and wire into this wrapper'
         type: choice
         default: 'all'
         options: [all, android, ios]
+      deploy:
+        description: 'Ship the demo to Firebase App Tester (Android) / TestFlight (iOS). Off = verify-build only, nothing shipped'
+        type: boolean
+        default: false
       android_branch:
-        description: 'IA-SDK-Dev-Android branch'
+        description: 'IA-SDK-Dev-Android branch to build (used for android / all)'
         type: string
         default: 'develop'
       ios_branch:
-        description: 'IA-SDK-dev-ios branch'
+        description: 'IA-SDK-dev-ios branch to build (used for ios / all)'
         type: string
         default: 'develop'
       build_example:
-        description: 'Also build the example app to verify linkage'
+        description: 'Verify-build the example app to confirm it links — ignored when deploy is on'
         type: boolean
         default: true
-      deploy:
-        description: 'Deploy the demo app (built against the branch SDK) to Firebase App Tester (Android) & TestFlight (iOS) instead of only verifying'
-        type: boolean
-        default: false
 
 permissions:
   contents: read
