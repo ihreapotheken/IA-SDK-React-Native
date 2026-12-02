@@ -15,11 +15,15 @@ name: Native SDK update (agent)
 #     iOS, and commits.
 #  4. The workflow checks the commits (.env at <version>, no test pins, local paths or
 #     secrets) and, as `publish` says, pushes the branch and opens a draft PR.
+#  5. With `deploy`, ships the demo app built from that result (the agent's commits on the
+#     pre-release native builds) to Firebase App Tester / TestFlight, with the Demo App Deploy
+#     scripts, like Native SDK from branch does.
 #
 # Runs on the self-hosted macOS runner. Claude Code is installed there if it's missing.
 # It authenticates with the CLAUDE_CODE_OAUTH_TOKEN (from `claude setup-token`) or
 # ANTHROPIC_API_KEY secret when one is set, else with the runner user's own Claude Code
-# login. The other secrets are the ones "Native SDK from branch" uses.
+# login. The other secrets are the ones "Native SDK from branch" uses, including the Android
+# signing and Firebase ones for `deploy`; iOS signing is resident on the runner.
 
 on:
   workflow_dispatch:
@@ -45,6 +49,11 @@ on:
         type: choice
         default: 'draft-pr'
         options: [draft-pr, push-branch, none]
+      deploy:
+        description: 'After the agent: ship the demo app built from its result (on the pre-release native builds) to Firebase App Tester (Android) / TestFlight (iOS)'
+        type: choice
+        default: 'none'
+        options: [none, all, android, ios]
       instructions:
         description: 'Extra instructions for the agent (optional)'
         type: string
@@ -379,16 +388,47 @@ jobs:
           } > "$body"
           gh pr create --draft --base "$BASE_BRANCH" --head "$BRANCH" --title "Native AppSDK $VERSION" --body-file "$body"
 
+      # Only after the checks passed: the demo is built from the agent's commits and the native
+      # test builds wired above, with the same scripts as Demo App Deploy.
+      - name: Deploy the demo app
+        id: deploy
+        if: ${{ github.event.inputs.deploy != '' && github.event.inputs.deploy != 'none' }}
+        env:
+          DEPLOY: ${{ github.event.inputs.deploy }}
+          APPSDK_ACCESS_KEY: ${{ secrets.APPSDK_ACCESS_KEY }}
+          ANDROID_FIREBASE_DISTRIBUTION_SERVICE_CREDENTIALS: ${{ secrets.ANDROID_FIREBASE_DISTRIBUTION_SERVICE_CREDENTIALS }}
+          ANDROID_SIGNING_KEY_DATA_BASE64: ${{ secrets.ANDROID_SIGNING_KEY_DATA_BASE64 }}
+          ANDROID_SIGNING_KEY_PROPERTIES: ${{ secrets.ANDROID_SIGNING_KEY_PROPERTIES }}
+          # The demo's startup settings show these as the native builds it was compiled against.
+          ANDROID_BRANCH: ${{ steps.native.outputs.android_version }}
+          IOS_BRANCH: ${{ steps.native.outputs.ios_version }}
+        run: |
+          set -euo pipefail
+          echo "APPSDK_ACCESS_KEY=${APPSDK_ACCESS_KEY}" > "$DEMO_SECRETS_FILE"
+          if [ "$DEPLOY" = all ] || [ "$DEPLOY" = android ]; then
+            echo "$ANDROID_FIREBASE_DISTRIBUTION_SERVICE_CREDENTIALS" | base64 --decode > example/android/app/fb-distribution-service-credentials.json
+            echo "$ANDROID_SIGNING_KEY_DATA_BASE64" | base64 --decode > example/android/app/demo.jks
+            echo "$ANDROID_SIGNING_KEY_PROPERTIES" > example/android/app/key.properties
+          fi
+          case "$DEPLOY" in
+            all) sh scripts/deploy-demo.sh ;;
+            android) sh scripts/deploy-demo-android.sh ;;
+            ios) sh scripts/deploy-demo-ios.sh ;;
+          esac
+
       - name: Summary
         if: always()
         env:
           ANDROID: ${{ steps.native.outputs.android_version }} (${{ steps.native.outputs.android_mode }})
           IOS: ${{ steps.native.outputs.ios_version }} (${{ steps.native.outputs.ios_mode }})
           PUBLISH: ${{ github.event.inputs.publish }}
+          DEPLOY: ${{ github.event.inputs.deploy || 'none' }}
+          DEPLOY_OUTCOME: ${{ steps.deploy.outcome }}
         run: |
           {
             echo "## Native SDK update to $VERSION"
             echo "- Branch: \`$BRANCH\` (publish: $PUBLISH)"
+            echo "- Demo deploy: $DEPLOY${DEPLOY_OUTCOME:+ ($DEPLOY_OUTCOME)}"
             echo "- Tested against: Android \`$ANDROID\`, iOS \`$IOS\`"
             echo
             if [ -f "$RUNNER_TEMP/native-sdk-update-report.md" ]; then cat "$RUNNER_TEMP/native-sdk-update-report.md"; fi
@@ -411,6 +451,7 @@ jobs:
           # Undo the test pins, the pre-release Podfile.lock and secrets so the reused checkout is clean.
           git checkout -- "$ENV_FILE" example/ios/Podfile.lock 2>/dev/null || true
           rm -f "$DEMO_SECRETS_FILE"
+          rm -f example/android/app/demo.jks example/android/app/key.properties example/android/app/fb-distribution-service-credentials.json
           # A local native build must never stay in mavenLocal under the plain version:
           # it would shadow the real artifact once that is published.
           for d in "$HOME"/.m2/repository/de/ihreapotheken/sdk/*/"$VERSION"; do
