@@ -483,6 +483,8 @@ export enum IaSdkQaFeature {
   ShowFailedScannedCodeInErrorMessage = 'showFailedScannedCodeInErrorMessage',
   EnableFirstResponderLogging = 'enableFirstResponderLogging',
   ShowLabTestActivationCodeDetails = 'showLabTestActivationCodeDetails',
+  ShowLabTestStatusCheckButton = 'showLabTestStatusCheckButton',
+  AlwaysShowCardLinkSavedCardsSearchBar = 'alwaysShowCardLinkSavedCardsSearchBar',
 }
 
 /** Mocked SDK features (Android). */
@@ -516,6 +518,12 @@ export interface IaQaMockForceUpdate {
 export interface IaQaConfiguration {
   /** Lists test pharmacies in Apofinder. Defaults to `false`. */
   showTestPharmaciesInApofinder?: boolean;
+  /**
+   * Re-checks every undecided lab test status whenever a lab test list opens,
+   * ignoring the re-check interval. Final statuses are never re-checked. On
+   * Android only in debug environments. Defaults to `false`.
+   */
+  alwaysRecheckLabTestStatus?: boolean;
   /** QA features (iOS). */
   features?: IaSdkQaFeature[];
   /** Numeric pharmacy ID Apofinder offers (Android). */
@@ -895,6 +903,20 @@ export interface IaPharmacyDeliveryLimit {
   streetDistance: number | null;
 }
 
+/** A medical supply store (Sanitätshaus) a pharmacy recommends as partner. */
+export interface IaPharmacyMedicalSupplyPartner {
+  /** Pharmacy ID of the partner. */
+  id: number;
+  name: string;
+  street: string | null;
+  postcode: string | null;
+  city: string | null;
+  /** Distance from the pharmacy, in meters. */
+  distance: number | null;
+  latitude: number | null;
+  longitude: number | null;
+}
+
 /**
  * Details of the selected pharmacy, returned by `getPharmacy` (iOS only).
  */
@@ -903,11 +925,18 @@ export interface IaPharmacy {
   pcases: string[];
   isEmergencyServiceOpen: boolean;
   isEmergencyServiceOffered: boolean;
+  /** The pharmacy's service activations. Despite the name, not limited to appointment booking. */
   appointmentBookingServices: {
     allowsDisplayToCustomers: boolean;
     allowsVaccination: boolean;
     allowsPdl: boolean;
+    /** Whether the medical supply (Sanitätshaus) service is activated. */
+    allowsMedicalAid: boolean;
+    /** Whether appointment booking asks for the user's address. */
+    isAddressRequired: boolean;
   } | null;
+  /** The medical supply store (Sanitätshaus) the pharmacy recommends as partner, or `null` when none is set. */
+  medicalSupplyPartner: IaPharmacyMedicalSupplyPartner | null;
   pharmacyAdditionalName: string | null;
   additionalInformation: {
     apodeId: string;

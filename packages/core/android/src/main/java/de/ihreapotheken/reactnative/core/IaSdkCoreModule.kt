@@ -601,6 +601,7 @@ class IaSdkCoreModule(
       showTestPharmaciesInApofinder = map.getBooleanOrNull("showTestPharmaciesInApofinder") == true,
       maxScrollSpeed = map.getDoubleOrNull("maxScrollSpeed")?.toFloat(),
       apofinderCustomPharmacyId = customPharmacyId,
+      alwaysRecheckLabTestStatus = map.getBooleanOrNull("alwaysRecheckLabTestStatus") == true,
     )
   }
 
