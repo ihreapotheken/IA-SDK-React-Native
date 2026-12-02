@@ -276,6 +276,9 @@ jobs:
           fi
           echo "APPSDK_ACCESS_KEY=${APPSDK_ACCESS_KEY}" > "$DEMO_SECRETS_FILE"
           git diff -- "$ENV_FILE"
+          # What the wiring changed (pins, local SDK manifests), so the check after the agent
+          # only flags the agent's own uncommitted changes.
+          git status --porcelain --untracked-files=no > "$RUNNER_TEMP/wired-status.txt"
 
       - name: Run the update agent
         env:
@@ -375,7 +378,7 @@ jobs:
           fi
           echo "Left uncommitted (test pins and build output, not pushed):"
           git status --short
-          if git status --porcelain --untracked-files=no | grep -vE " ${ENV_FILE//./\\.}$"; then
+          if git status --porcelain --untracked-files=no | grep -vxF -f "$RUNNER_TEMP/wired-status.txt"; then
             echo "::warning::Tracked files the agent changed but didn't commit (above; not pushed)"
           fi
           exit "$fail"
