@@ -13,8 +13,11 @@ extension IACore.Pharmacy {
                     "allowsDisplayToCustomers": $0.allowsDisplayToCustomers,
                     "allowsVaccination": $0.allowsVaccination,
                     "allowsPdl": $0.allowsPdl,
+                    "allowsMedicalAid": $0.allowsMedicalAid,
+                    "isAddressRequired": $0.isAddressRequired,
                 ]
             }),
+            "medicalSupplyPartner": nullable(medicalSupplyPartner.map(\.rnMap)),
             "pharmacyAdditionalName": nullable(pharmacyAdditionalName),
             "additionalInformation": [
                 "apodeId": additionalInformation.apodeId,
@@ -189,6 +192,21 @@ private extension IACore.Pharmacy.DeliveryLimit {
             "zipCodes": zipCodes,
             "airDistance": nullable(airDistance),
             "streetDistance": nullable(streetDistance),
+        ]
+    }
+}
+
+private extension IACore.MedicalSupplyPartner {
+    var rnMap: [String: Any] {
+        [
+            "id": id,
+            "name": name,
+            "street": nullable(street),
+            "postcode": nullable(postcode),
+            "city": nullable(city),
+            "distance": nullable(distance),
+            "latitude": nullable(coordinate?.latitude),
+            "longitude": nullable(coordinate?.longitude),
         ]
     }
 }

@@ -63,6 +63,9 @@ struct IaSdkConfigurationArguments {
             if qa["showTestPharmaciesInApofinder"] as? Bool == true {
                 features.insert(.showTestPharmaciesOnApofinder)
             }
+            if qa["alwaysRecheckLabTestStatus"] as? Bool == true {
+                features.insert(.alwaysRecheckLabTestStatus)
+            }
             qaFeatures = features
         } else {
             qaFeatures = nil
@@ -146,6 +149,8 @@ struct IaSdkConfigurationArguments {
         case "showFailedScannedCodeInErrorMessage": .showFailedScannedCodeInErrorMessage
         case "enableFirstResponderLogging": .enableIAFirstResponderLogging
         case "showLabTestActivationCodeDetails": .showLabTestActivationCodeDetails
+        case "showLabTestStatusCheckButton": .showLabTestStatusCheckButton
+        case "alwaysShowCardLinkSavedCardsSearchBar": .alwaysShowCardLinkSavedCardsSearchBar
         default: nil
         }
     }

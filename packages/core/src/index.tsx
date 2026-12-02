@@ -400,6 +400,8 @@ export class IaSdk {
         ? {
             showTestPharmaciesInApofinder:
               config.qaConfiguration.showTestPharmaciesInApofinder ?? false,
+            alwaysRecheckLabTestStatus:
+              config.qaConfiguration.alwaysRecheckLabTestStatus ?? false,
             features: config.qaConfiguration.features ?? [],
             apofinderCustomPharmacyId:
               config.qaConfiguration.apofinderCustomPharmacyId ?? null,
