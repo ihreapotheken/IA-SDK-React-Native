@@ -1,0 +1,486 @@
+name: Native SDK update (agent)
+
+# Moves the packages to a new native ia.de AppSDK version on its own branch, the way a
+# developer does with the native-sdk-update skill (.claude/skills/native-sdk-update):
+#
+#  1. Branch off the base branch and commit .env with both native versions at <version>.
+#     The branch is chore/native-sdk-<version>; when that exists from an earlier run, every
+#     new run gets chore/native-sdk-<version>+<n> (next free n), and its draft PR supersedes
+#     (comments on and closes) the earlier open ones. Their branches stay.
+#  2. Pick the newest native build of <version> per platform, betas and release
+#     candidates included (scripts/ci/resolve-native-versions.py). A published build is
+#     consumed as is; an unpublished one (e.g. an Android rc tag) is built from
+#     IA-SDK-Dev-Android / IA-SDK-dev-ios with scripts/ci/build-native.sh. Either way it is
+#     pinned in the working tree only.
+#  3. A Claude Code agent diffs the native public API against the previous version, adapts
+#     the native modules and the TypeScript API, builds the example app on Android and
+#     iOS, and commits.
+#  4. The workflow checks the commits (.env at <version>, no test pins, local paths or
+#     secrets) and, as `publish` says, pushes the branch and opens a draft PR.
+#  5. With `deploy`, ships the demo app built from that result (the agent's commits on the
+#     pre-release native builds) to Firebase App Tester / TestFlight, with the Demo App Deploy
+#     scripts, like Native SDK from branch does.
+#
+# Runs on the self-hosted macOS runner. Claude Code is installed there if it's missing.
+# It authenticates with the CLAUDE_CODE_OAUTH_TOKEN (from `claude setup-token`) or
+# ANTHROPIC_API_KEY secret when one is set, else with the runner user's own Claude Code
+# login. The other secrets are the ones "Native SDK from branch" uses, including the Android
+# signing and Firebase ones for `deploy`; iOS signing is resident on the runner.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Native AppSDK version to move to, e.g. 2.11.0 (goes into .env as is)'
+        type: string
+        required: true
+      base_branch:
+        description: 'Branch to start from'
+        type: string
+        default: 'develop'
+      android_test_version:
+        description: 'Android build to test against: a published version or an IA-SDK-Dev-Android ref. Empty = newest build of the version, beta/rc included'
+        type: string
+        default: ''
+      ios_test_version:
+        description: 'iOS build to test against: a published version or an IA-SDK-dev-ios ref. Empty = newest build of the version, beta/rc included'
+        type: string
+        default: ''
+      publish:
+        description: 'What to do with the result: draft PR, push the branch only, or nothing (dry run)'
+        type: choice
+        default: 'draft-pr'
+        options: [draft-pr, push-branch, none]
+      deploy:
+        description: 'After the agent: ship the demo app built from its result (on the pre-release native builds) to Firebase App Tester (Android) / TestFlight (iOS)'
+        type: choice
+        default: 'none'
+        options: [none, all, android, ios]
+      instructions:
+        description: 'Extra instructions for the agent (optional)'
+        type: string
+        default: ''
+      model:
+        description: 'Claude model for the agent'
+        type: string
+        default: 'opus'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-sdk-update-${{ github.event.inputs.version }}
+  cancel-in-progress: false
+
+env:
+  VERSION: ${{ github.event.inputs.version }}
+  BASE_BRANCH: ${{ github.event.inputs.base_branch || 'develop' }}
+  ENV_FILE: .env
+  DEMO_SECRETS_FILE: example/.secrets
+  JAVA_HOME: /opt/homebrew/opt/openjdk@17
+  ANDROID_HOME: /Users/nativeteam/Library/Android/sdk
+  ANDROID_SDK_ROOT: /Users/nativeteam/Library/Android/sdk
+  # Single-use Gradle daemons: the runner shares its daemon registry with other jobs and
+  # checkouts, and a daemon left over from the agent's builds died under the demo deploy.
+  GRADLE_OPTS: -Dorg.gradle.daemon=false
+  # Native SDK checkouts live beside the wrapper checkout, shared with Native SDK from branch.
+  DEV_ANDROID_DIR: ${{ github.workspace }}/../IA-SDK-Dev-Android
+  DEV_IOS_DIR: ${{ github.workspace }}/../IA-SDK-dev-ios
+
+jobs:
+  native-sdk-update:
+    runs-on: [self-hosted, macOS]
+    # Up to two native builds, two example builds per fix round, and the agent's work.
+    timeout-minutes: 240
+    steps:
+      - name: Check the version
+        run: |
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::version must look like 2.11.0, got '$VERSION'"; exit 1; }
+
+      # The workflow's own commit, with every branch: the update branch is set up below.
+      - name: Checkout wrapper
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.PAT }}
+
+      - name: Keep the workflow's scripts and skill
+        run: |
+          set -euo pipefail
+          # The update branch can be older than this workflow (a branch started by hand, or an
+          # older base branch), so the run uses the copies from the workflow's commit. A copy of
+          # the workflow without them (e.g. the one on main) takes them from the base branch.
+          tooling="$RUNNER_TEMP/native-sdk-update-tooling"
+          rm -rf "$tooling" && mkdir -p "$tooling"
+          src=HEAD
+          git cat-file -e "HEAD:scripts/ci/resolve-native-versions.py" 2>/dev/null || src="origin/$BASE_BRANCH"
+          for f in scripts/ci/resolve-native-versions.py scripts/ci/claude-stream-log.py .claude/skills/native-sdk-update/SKILL.md; do
+            git show "$src:$f" > "$tooling/$(basename "$f")" || { echo "::error::$src has no $f"; exit 1; }
+          done
+          echo "TOOLING_DIR=$tooling" >> "$GITHUB_ENV"
+          echo "Scripts and skill from $src ($(git rev-parse --short "$src"))"
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Set up PATH
+        run: |
+          echo "$JAVA_HOME/bin" >> "$GITHUB_PATH"
+          echo "/opt/homebrew/bin" >> "$GITHUB_PATH"
+
+      - name: Set up Claude Code
+        run: |
+          set -euo pipefail
+          # Prefer the runner user's own install (the native installer puts it in ~/.local/bin).
+          if ! command -v claude >/dev/null 2>&1 && [ -x "$HOME/.local/bin/claude" ]; then
+            echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+            export PATH="$HOME/.local/bin:$PATH"
+          fi
+          if ! command -v claude >/dev/null 2>&1; then
+            prefix="$HOME/.cache/ia-native/claude-code"
+            npm install --global --prefix "$prefix" @anthropic-ai/claude-code
+            echo "$prefix/bin" >> "$GITHUB_PATH"
+            export PATH="$prefix/bin:$PATH"
+          fi
+          claude --version
+
+      - name: Check Claude Code login
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: |
+          [ -n "$ANTHROPIC_API_KEY" ] || unset ANTHROPIC_API_KEY
+          [ -n "$CLAUDE_CODE_OAUTH_TOKEN" ] || unset CLAUDE_CODE_OAUTH_TOKEN
+          if ! out="$(claude -p 'Reply with the word OK and nothing else.' --model haiku 2>&1)"; then
+            echo "$out" | tail -5
+            echo "::error::Claude Code can't run on this runner. Set the CLAUDE_CODE_OAUTH_TOKEN (claude setup-token) or ANTHROPIC_API_KEY secret, or log in once as the runner user."
+            exit 1
+          fi
+          echo "Claude Code: $out"
+
+      - name: Pick the native builds to test against
+        id: native
+        env:
+          GH_TOKEN: ${{ secrets.PAT }}
+          ANDROID_OVERRIDE: ${{ github.event.inputs.android_test_version }}
+          IOS_OVERRIDE: ${{ github.event.inputs.ios_test_version }}
+        run: |
+          python3 "$TOOLING_DIR/resolve-native-versions.py" "$VERSION" \
+            --android "$ANDROID_OVERRIDE" --ios "$IOS_OVERRIDE" --github-output "$GITHUB_OUTPUT"
+
+      - name: Create the update branch
+        id: branch
+        env:
+          ACTOR: ${{ github.actor }}
+          ACTOR_ID: ${{ github.actor_id }}
+        run: |
+          set -euo pipefail
+          git config user.name "$ACTOR"
+          git config user.email "${ACTOR_ID}+${ACTOR}@users.noreply.github.com"
+          base_env="$(git show "origin/$BASE_BRANCH:$ENV_FILE")" || { echo "::error::No branch $BASE_BRANCH with $ENV_FILE"; exit 1; }
+          echo "previous_android=$(sed -nE 's/^ANDROID_APPSDK_VERSION="?([^"]*)"?.*/\1/p' <<<"$base_env")" >> "$GITHUB_OUTPUT"
+          echo "previous_ios=$(sed -nE 's/^IOS_APPSDK_VERSION="?([^"]*)"?.*/\1/p' <<<"$base_env")" >> "$GITHUB_OUTPUT"
+          # Every run starts from the base branch. After earlier runs of this version it takes
+          # the next free chore/native-sdk-<version>+<n>, superseding them.
+          prefix="chore/native-sdk-$VERSION"
+          earlier="$(git ls-remote --heads origin "$prefix" "$prefix+*" | sed 's#.*refs/heads/##' \
+            | awk -v p="$prefix" '$0 == p || (index($0, p "+") == 1 && substr($0, length(p) + 2) ~ /^[0-9]+$/)')"
+          earlier="$(tr '\n' ' ' <<<"$earlier" | sed 's/ *$//')"
+          branch="$prefix"
+          if [ -n "$earlier" ]; then
+            n="$(tr ' ' '\n' <<<"$earlier" | sed -nE 's/.*\+([0-9]+)$/\1/p' | sort -n | tail -1)"
+            branch="$prefix+$(( ${n:-0} + 1 ))"
+            echo "Earlier branches of $VERSION: $earlier"
+          fi
+          echo "BRANCH=$branch" >> "$GITHUB_ENV"
+          echo "earlier=$earlier" >> "$GITHUB_OUTPUT"
+          git switch -C "$branch" "origin/$BASE_BRANCH"
+          echo "Started $branch from $BASE_BRANCH"
+          sed -i '' -E "s/^ANDROID_APPSDK_VERSION=.*/ANDROID_APPSDK_VERSION=\"$VERSION\"/; s/^IOS_APPSDK_VERSION=.*/IOS_APPSDK_VERSION=\"$VERSION\"/" "$ENV_FILE"
+          if git diff --quiet -- "$ENV_FILE"; then
+            echo "$ENV_FILE is already at $VERSION"
+          else
+            git add "$ENV_FILE"
+            git commit -m "Native AppSDK $VERSION"
+          fi
+
+      - name: Clone / update native SDK checkouts
+        env:
+          PAT: ${{ secrets.PAT }}
+          ANDROID_REF: ${{ steps.native.outputs.android_ref || steps.native.outputs.android_version }}
+          ANDROID_MODE: ${{ steps.native.outputs.android_mode }}
+          IOS_REF: ${{ steps.native.outputs.ios_ref || steps.native.outputs.ios_version }}
+          IOS_MODE: ${{ steps.native.outputs.ios_mode }}
+        run: |
+          set -euo pipefail
+          checkout() { # repo dir ref mode
+            local repo="$1" dir="$2" ref="$3" mode="$4" candidates c
+            if [ -d "$dir/.git" ]; then git -C "$dir" fetch --all --tags --force --quiet
+            else git clone --quiet "https://x-access-token:${PAT}@github.com/ihreapotheken/${repo}.git" "$dir"; fi
+            # A build needs exactly its ref. For a published build the checkout is only the
+            # source the agent reads, so fall back to the release branch, then develop.
+            candidates=("$ref" "origin/$ref")
+            [ "$mode" = build ] || candidates+=("origin/release/$VERSION" origin/develop)
+            for c in "${candidates[@]}"; do
+              if git -C "$dir" rev-parse --verify --quiet "$c^{commit}" >/dev/null; then
+                git -C "$dir" checkout --quiet --force --detach "$c"
+                echo "$repo @ $(git -C "$dir" rev-parse --short HEAD) ($c)"
+                return
+              fi
+            done
+            echo "::error::$repo has no ref $ref"; exit 1
+          }
+          checkout IA-SDK-Dev-Android "$DEV_ANDROID_DIR" "$ANDROID_REF" "$ANDROID_MODE"
+          checkout IA-SDK-dev-ios "$DEV_IOS_DIR" "$IOS_REF" "$IOS_MODE"
+
+      - name: Wire the native test builds (working tree only)
+        env:
+          ANDROID_MODE: ${{ steps.native.outputs.android_mode }}
+          ANDROID_TEST_VERSION: ${{ steps.native.outputs.android_version }}
+          IOS_MODE: ${{ steps.native.outputs.ios_mode }}
+          IOS_TEST_VERSION: ${{ steps.native.outputs.ios_version }}
+          GITHUB_USERNAME: ${{ github.actor }}
+          GITHUB_TOKEN: ${{ secrets.PAT }}
+          STRAPI_DEV_TOKEN: ${{ secrets.STRAPI_DEV_TOKEN }}
+          STRAPI_STAGING_TOKEN: ${{ secrets.STRAPI_STAGING_TOKEN }}
+          STRAPI_PROD_TOKEN: ${{ secrets.STRAPI_PROD_TOKEN }}
+          CARDLINK_CUSTOMER_KEY_DEBUG: ${{ secrets.CARDLINK_CUSTOMER_KEY_DEBUG }}
+          CARDLINK_CUSTOMER_KEY_DEV: ${{ secrets.CARDLINK_CUSTOMER_KEY_DEV }}
+          CARDLINK_CUSTOMER_KEY_RELEASE: ${{ secrets.CARDLINK_CUSTOMER_KEY_RELEASE }}
+          CARDLINK_REPORT_KEY_DEBUG: ${{ secrets.CARDLINK_REPORT_KEY_DEBUG }}
+          CARDLINK_REPORT_KEY_DEV: ${{ secrets.CARDLINK_REPORT_KEY_DEV }}
+          CARDLINK_REPORT_KEY_RELEASE: ${{ secrets.CARDLINK_REPORT_KEY_RELEASE }}
+          IASDK_FILE_SERVICE_KEY: ${{ secrets.IASDK_FILE_SERVICE_KEY }}
+          IASDK_LOGGER_ENCRYPTION_KEY: ${{ secrets.IASDK_LOGGER_ENCRYPTION_KEY }}
+          IASDK_SSL_PINNING_DEACTIVATION_KEY: ${{ secrets.IASDK_SSL_PINNING_DEACTIVATION_KEY }}
+          IASDK_REMOTE_CONFIGURATION_SECRET_KEY: ${{ secrets.IASDK_REMOTE_CONFIGURATION_SECRET_KEY }}
+          NETRC_USER: ${{ secrets.NETRC_USER }}
+          NETRC_TOKEN: ${{ secrets.NETRC_TOKEN }}
+          APPSDK_ACCESS_KEY: ${{ secrets.APPSDK_ACCESS_KEY }}
+        run: |
+          set -euo pipefail
+          pin() { sed -i '' -E "s/^$1=.*/$1=\"$2\"/" "$ENV_FILE"; }
+          # Remember which plain-version mavenLocal dirs exist, so cleanup only removes ones this run made.
+          ls -d "$HOME"/.m2/repository/de/ihreapotheken/sdk/*/"$VERSION" > "$RUNNER_TEMP/m2-before.txt" 2>/dev/null || true
+          if [ "$ANDROID_MODE" = build ]; then
+            PLATFORM=android NATIVE_VERSION="$ANDROID_TEST_VERSION" bash scripts/ci/build-native.sh
+          else
+            pin ANDROID_APPSDK_VERSION "$ANDROID_TEST_VERSION"
+          fi
+          if [ "$IOS_MODE" = build ]; then
+            PLATFORM=ios NATIVE_VERSION="$IOS_TEST_VERSION" bash scripts/ci/build-native.sh
+          else
+            pin IOS_APPSDK_VERSION "$IOS_TEST_VERSION"
+          fi
+          echo "APPSDK_ACCESS_KEY=${APPSDK_ACCESS_KEY}" > "$DEMO_SECRETS_FILE"
+          git diff -- "$ENV_FILE"
+          # What the wiring changed (pins, local SDK manifests), so the check after the agent
+          # only flags the agent's own uncommitted changes.
+          git status --porcelain --untracked-files=no > "$RUNNER_TEMP/wired-status.txt"
+
+      - name: Run the update agent
+        env:
+          NATIVE_SDK_UPDATE_CI: '1'
+          NATIVE_SDK_VERSION: ${{ env.VERSION }}
+          NATIVE_SDK_PREVIOUS_VERSION: ${{ steps.branch.outputs.previous_android }}
+          PREVIOUS_IOS_VERSION: ${{ steps.branch.outputs.previous_ios }}
+          ANDROID_TEST_VERSION: ${{ steps.native.outputs.android_version }}
+          ANDROID_TEST_MODE: ${{ steps.native.outputs.android_mode }}
+          ANDROID_TEST_REF: ${{ steps.native.outputs.android_ref }}
+          IOS_TEST_VERSION: ${{ steps.native.outputs.ios_version }}
+          IOS_TEST_MODE: ${{ steps.native.outputs.ios_mode }}
+          IOS_TEST_REF: ${{ steps.native.outputs.ios_ref }}
+          AGENT_INSTRUCTIONS: ${{ github.event.inputs.instructions }}
+          EARLIER_BRANCHES: ${{ steps.branch.outputs.earlier }}
+          # A headless run ends with the agent's turn, so a build left running in the background
+          # would be cut off: commands run in the foreground, with room for long builds.
+          CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1'
+          BASH_DEFAULT_TIMEOUT_MS: '1800000'
+          BASH_MAX_TIMEOUT_MS: '3600000'
+          MODEL: ${{ github.event.inputs.model || 'opus' }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          # Read-only GitHub lookups (gh) + Android dependency resolution (GitHub Packages)
+          GH_TOKEN: ${{ secrets.PAT }}
+          GITHUB_USERNAME: ${{ github.actor }}
+          GITHUB_TOKEN: ${{ secrets.PAT }}
+          # Native rebuilds the agent may need (see scripts/ci/build-native.sh)
+          STRAPI_DEV_TOKEN: ${{ secrets.STRAPI_DEV_TOKEN }}
+          STRAPI_STAGING_TOKEN: ${{ secrets.STRAPI_STAGING_TOKEN }}
+          STRAPI_PROD_TOKEN: ${{ secrets.STRAPI_PROD_TOKEN }}
+          CARDLINK_CUSTOMER_KEY_DEBUG: ${{ secrets.CARDLINK_CUSTOMER_KEY_DEBUG }}
+          CARDLINK_CUSTOMER_KEY_DEV: ${{ secrets.CARDLINK_CUSTOMER_KEY_DEV }}
+          CARDLINK_CUSTOMER_KEY_RELEASE: ${{ secrets.CARDLINK_CUSTOMER_KEY_RELEASE }}
+          CARDLINK_REPORT_KEY_DEBUG: ${{ secrets.CARDLINK_REPORT_KEY_DEBUG }}
+          CARDLINK_REPORT_KEY_DEV: ${{ secrets.CARDLINK_REPORT_KEY_DEV }}
+          CARDLINK_REPORT_KEY_RELEASE: ${{ secrets.CARDLINK_REPORT_KEY_RELEASE }}
+          IASDK_FILE_SERVICE_KEY: ${{ secrets.IASDK_FILE_SERVICE_KEY }}
+          IASDK_LOGGER_ENCRYPTION_KEY: ${{ secrets.IASDK_LOGGER_ENCRYPTION_KEY }}
+          IASDK_SSL_PINNING_DEACTIVATION_KEY: ${{ secrets.IASDK_SSL_PINNING_DEACTIVATION_KEY }}
+          IASDK_REMOTE_CONFIGURATION_SECRET_KEY: ${{ secrets.IASDK_REMOTE_CONFIGURATION_SECRET_KEY }}
+          NETRC_USER: ${{ secrets.NETRC_USER }}
+          NETRC_TOKEN: ${{ secrets.NETRC_TOKEN }}
+        run: |
+          set -euo pipefail
+          [ -n "$ANTHROPIC_API_KEY" ] || unset ANTHROPIC_API_KEY
+          [ -n "$CLAUDE_CODE_OAUTH_TOKEN" ] || unset CLAUDE_CODE_OAUTH_TOKEN
+          export NATIVE_SDK_UPDATE_REPORT="$RUNNER_TEMP/native-sdk-update-report.md"
+          rm -f "$NATIVE_SDK_UPDATE_REPORT"
+          prompt="Update this repo to native AppSDK $NATIVE_SDK_VERSION by following the native-sdk-update skill in $TOOLING_DIR/SKILL.md (the workflow's copy; it wins over any other copy on the branch).
+          You run in CI (NATIVE_SDK_UPDATE_CI=1), so steps 1-3 are done: you are on branch $BRANCH, $ENV_FILE is committed at $NATIVE_SDK_VERSION, and the test builds are pinned in the working tree: Android $ANDROID_TEST_VERSION ($ANDROID_TEST_MODE${ANDROID_TEST_REF:+ from $ANDROID_TEST_REF}), iOS $IOS_TEST_VERSION ($IOS_TEST_MODE${IOS_TEST_REF:+ from $IOS_TEST_REF}).
+          The previous versions are Android $NATIVE_SDK_PREVIOUS_VERSION and iOS $PREVIOUS_IOS_VERSION. The native sources are checked out at the tested refs in $DEV_ANDROID_DIR and $DEV_IOS_DIR, with their tags.
+          Nobody can answer questions during this run: decide yourself, and put open questions in the report at $NATIVE_SDK_UPDATE_REPORT.
+          The run ends as soon as you end your turn, so run every command in the foreground and wait for it (builds take several minutes), and only finish once the builds have passed, your changes are committed and the report is written."
+          if [ -n "$EARLIER_BRANCHES" ]; then
+            prompt+=$'\n\n'"Earlier runs for this version left the branches $EARLIER_BRANCHES on origin; this run supersedes them. You may compare with their changes (fetch them first), but verify everything yourself."
+          fi
+          if [ -n "$AGENT_INSTRUCTIONS" ]; then
+            prompt+=$'\n\nAdditional instructions from the person who started the run:\n'"$AGENT_INSTRUCTIONS"
+          fi
+          # dontAsk denies anything outside these directories, so give the agent the runner's work
+          # folder (this checkout and the native ones beside it), the temp dir and the build caches.
+          add_dirs=("$(cd "$GITHUB_WORKSPACE/.." && pwd -P)" "$RUNNER_TEMP")
+          for d in "$HOME/.m2/repository/de/ihreapotheken" "$HOME/.cache/ia-native"; do
+            [ -d "$d" ] && add_dirs+=("$d")
+          done
+          claude -p "$prompt" < /dev/null \
+            --model "$MODEL" \
+            --permission-mode dontAsk \
+            --allowedTools Bash Read Edit Write Glob Grep TodoWrite \
+            --disallowedTools "Bash(git push:*)" "Bash(gh pr:*)" "Bash(gh release:*)" "Bash(git tag:*)" "Bash(printenv:*)" \
+            --add-dir "${add_dirs[@]}" \
+            --output-format stream-json --verbose \
+            | python3 "$TOOLING_DIR/claude-stream-log.py" "$RUNNER_TEMP/claude-transcript.jsonl"
+
+      - name: Check the commits
+        run: |
+          set -euo pipefail
+          base="$(git merge-base HEAD "origin/$BASE_BRANCH")"
+          git log --oneline "$base..HEAD"
+          fail=0
+          for key in ANDROID_APPSDK_VERSION IOS_APPSDK_VERSION; do
+            got="$(git show "HEAD:$ENV_FILE" | sed -nE "s/^$key=\"?([^\"]*)\"?.*/\1/p")"
+            [ "$got" = "$VERSION" ] || { echo "::error::The committed $ENV_FILE has $key=$got instead of $VERSION"; fail=1; }
+          done
+          if git diff "$base..HEAD" | grep -nE '^\+.*(\.cache/ia-native|/Users/[^/ ]+/|x-access-token|APPSDK_ACCESS_KEY=)'; then
+            echo "::error::The commits contain local paths or credentials (lines above)"; fail=1
+          fi
+          if git diff --name-only "$base..HEAD" | grep -E '(^|/)(\.secrets|key\.properties|[^/]*\.jks|fb-distribution-service-credentials\.json)$'; then
+            echo "::error::The commits contain secret files (above)"; fail=1
+          fi
+          if git diff "$base..HEAD" | grep -nE "^\+.*${VERSION//./\\.}-(beta|rc|local)\."; then
+            echo "::error::The commits contain a test build version instead of $VERSION (lines above), e.g. in a lockfile"; fail=1
+          fi
+          if [ ! -s "$RUNNER_TEMP/native-sdk-update-report.md" ]; then
+            echo "::error::The agent wrote no report, so it didn't finish (see its log in the previous step)"; fail=1
+          fi
+          echo "Left uncommitted (test pins and build output, not pushed):"
+          git status --short
+          if git status --porcelain --untracked-files=no | grep -vxF -f "$RUNNER_TEMP/wired-status.txt"; then
+            echo "::warning::Tracked files the agent changed but didn't commit (above; not pushed)"
+          fi
+          exit "$fail"
+
+      - name: Push the branch
+        if: ${{ github.event.inputs.publish != 'none' }}
+        run: git push origin "HEAD:refs/heads/$BRANCH"
+
+      - name: Open a draft PR
+        if: ${{ github.event.inputs.publish == 'draft-pr' }}
+        env:
+          GH_TOKEN: ${{ secrets.PAT }}
+        run: |
+          set -euo pipefail
+          # Open PRs of earlier runs of this version (same base), which this one supersedes.
+          prefix="chore/native-sdk-$VERSION"
+          older="$(gh pr list --base "$BASE_BRANCH" --state open --limit 100 --json number,headRefName \
+            --jq '.[] | "\(.number) \(.headRefName)"' \
+            | awk -v p="$prefix" -v b="$BRANCH" '$2 != b && ($2 == p || (index($2, p "+") == 1 && substr($2, length(p) + 2) ~ /^[0-9]+$/)) { print $1 }')"
+          body="$RUNNER_TEMP/pr-body.md"
+          {
+            if [ -f "$RUNNER_TEMP/native-sdk-update-report.md" ]; then cat "$RUNNER_TEMP/native-sdk-update-report.md"
+            else echo "Native AppSDK $VERSION. No report was written; see the workflow run."; fi
+            echo
+            if [ -n "$older" ]; then echo "Supersedes $(awk '{ printf "%s#%s", (NR > 1 ? ", " : ""), $1 }' <<<"$older")."; echo; fi
+            echo "Workflow run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          } > "$body"
+          url="$(gh pr create --draft --base "$BASE_BRANCH" --head "$BRANCH" --title "Native AppSDK $VERSION" --body-file "$body")"
+          echo "Opened $url"
+          for n in $older; do
+            gh pr comment "$n" --body "Superseded by $url, from a later run of *Native SDK update (agent)*. The branch stays."
+            gh pr close "$n"
+            echo "Closed #$n (superseded)"
+          done
+
+      # Only after the checks passed: the demo is built from the agent's commits and the native
+      # test builds wired above, with the same scripts as Demo App Deploy.
+      - name: Deploy the demo app
+        id: deploy
+        if: ${{ github.event.inputs.deploy != '' && github.event.inputs.deploy != 'none' }}
+        env:
+          DEPLOY: ${{ github.event.inputs.deploy }}
+          APPSDK_ACCESS_KEY: ${{ secrets.APPSDK_ACCESS_KEY }}
+          ANDROID_FIREBASE_DISTRIBUTION_SERVICE_CREDENTIALS: ${{ secrets.ANDROID_FIREBASE_DISTRIBUTION_SERVICE_CREDENTIALS }}
+          ANDROID_SIGNING_KEY_DATA_BASE64: ${{ secrets.ANDROID_SIGNING_KEY_DATA_BASE64 }}
+          ANDROID_SIGNING_KEY_PROPERTIES: ${{ secrets.ANDROID_SIGNING_KEY_PROPERTIES }}
+          # The demo's startup settings show these as the native builds it was compiled against.
+          ANDROID_BRANCH: ${{ steps.native.outputs.android_version }}
+          IOS_BRANCH: ${{ steps.native.outputs.ios_version }}
+        run: |
+          set -euo pipefail
+          echo "APPSDK_ACCESS_KEY=${APPSDK_ACCESS_KEY}" > "$DEMO_SECRETS_FILE"
+          if [ "$DEPLOY" = all ] || [ "$DEPLOY" = android ]; then
+            echo "$ANDROID_FIREBASE_DISTRIBUTION_SERVICE_CREDENTIALS" | base64 --decode > example/android/app/fb-distribution-service-credentials.json
+            echo "$ANDROID_SIGNING_KEY_DATA_BASE64" | base64 --decode > example/android/app/demo.jks
+            echo "$ANDROID_SIGNING_KEY_PROPERTIES" > example/android/app/key.properties
+          fi
+          case "$DEPLOY" in
+            all) sh scripts/deploy-demo.sh ;;
+            android) sh scripts/deploy-demo-android.sh ;;
+            ios) sh scripts/deploy-demo-ios.sh ;;
+          esac
+
+      - name: Summary
+        if: always()
+        env:
+          ANDROID: ${{ steps.native.outputs.android_version }} (${{ steps.native.outputs.android_mode }})
+          IOS: ${{ steps.native.outputs.ios_version }} (${{ steps.native.outputs.ios_mode }})
+          PUBLISH: ${{ github.event.inputs.publish }}
+          DEPLOY: ${{ github.event.inputs.deploy || 'none' }}
+          DEPLOY_OUTCOME: ${{ steps.deploy.outcome }}
+        run: |
+          {
+            echo "## Native SDK update to $VERSION"
+            echo "- Branch: \`${BRANCH:-not created}\` (publish: $PUBLISH)"
+            echo "- Demo deploy: $DEPLOY${DEPLOY_OUTCOME:+ ($DEPLOY_OUTCOME)}"
+            echo "- Tested against: Android \`$ANDROID\`, iOS \`$IOS\`"
+            echo
+            if [ -f "$RUNNER_TEMP/native-sdk-update-report.md" ]; then cat "$RUNNER_TEMP/native-sdk-update-report.md"; fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload report and agent transcript
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-sdk-update-${{ github.event.inputs.version }}
+          path: |
+            ${{ runner.temp }}/native-sdk-update-report.md
+            ${{ runner.temp }}/claude-transcript.jsonl
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Restore the runner checkout
+        if: always()
+        run: |
+          # Undo the test pins, the pre-release Podfile.lock and secrets so the reused checkout is clean.
+          git checkout -- "$ENV_FILE" example/ios/Podfile.lock 2>/dev/null || true
+          rm -f "$DEMO_SECRETS_FILE"
+          rm -f example/android/app/demo.jks example/android/app/key.properties example/android/app/fb-distribution-service-credentials.json
+          # A local native build must never stay in mavenLocal under the plain version:
+          # it would shadow the real artifact once that is published.
+          for d in "$HOME"/.m2/repository/de/ihreapotheken/sdk/*/"$VERSION"; do
+            [ -d "$d" ] || continue
+            grep -qxF "$d" "$RUNNER_TEMP/m2-before.txt" 2>/dev/null || { echo "Removing $d (made by this run)"; rm -rf "$d"; }
+          done
