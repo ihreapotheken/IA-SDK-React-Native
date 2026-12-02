@@ -45,8 +45,9 @@ and don't redo the earlier steps.
 
 ## Steps
 
-1. **Branch.** From an up-to-date `develop`: `git switch -c chore/native-sdk-VERSION`
-   (or switch to it if it exists). Note the previous version from `.env`.
+1. **Branch.** From an up-to-date `develop`: `git switch -c chore/native-sdk-VERSION`.
+   If that branch exists from an earlier attempt, start `chore/native-sdk-VERSION+N` (next
+   free `N`) from `develop` instead; it supersedes the earlier one. Note the previous version from `.env`.
 2. **Bump and commit `.env`.** Set both variables to `"VERSION"` and commit
    (`Native AppSDK VERSION`).
 3. **Pick and wire the test builds** (working tree only):

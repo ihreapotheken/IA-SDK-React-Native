@@ -3,8 +3,10 @@ name: Native SDK update (agent)
 # Moves the packages to a new native ia.de AppSDK version on its own branch, the way a
 # developer does with the native-sdk-update skill (.claude/skills/native-sdk-update):
 #
-#  1. Branch chore/native-sdk-<version> off the base branch (or continue it if it
-#     exists) and commit .env with both native versions at <version>.
+#  1. Branch off the base branch and commit .env with both native versions at <version>.
+#     The branch is chore/native-sdk-<version>; when that exists from an earlier run, every
+#     new run gets chore/native-sdk-<version>+<n> (next free n), and its draft PR supersedes
+#     (comments on and closes) the earlier open ones. Their branches stay.
 #  2. Pick the newest native build of <version> per platform, betas and release
 #     candidates included (scripts/ci/resolve-native-versions.py). A published build is
 #     consumed as is; an unpublished one (e.g. an Android rc tag) is built from
@@ -73,7 +75,6 @@ concurrency:
 env:
   VERSION: ${{ github.event.inputs.version }}
   BASE_BRANCH: ${{ github.event.inputs.base_branch || 'develop' }}
-  BRANCH: chore/native-sdk-${{ github.event.inputs.version }}
   ENV_FILE: .env
   DEMO_SECRETS_FILE: example/.secrets
   JAVA_HOME: /opt/homebrew/opt/openjdk@17
@@ -166,7 +167,7 @@ jobs:
           python3 "$TOOLING_DIR/resolve-native-versions.py" "$VERSION" \
             --android "$ANDROID_OVERRIDE" --ios "$IOS_OVERRIDE" --github-output "$GITHUB_OUTPUT"
 
-      - name: Create or continue the update branch
+      - name: Create the update branch
         id: branch
         env:
           ACTOR: ${{ github.actor }}
@@ -178,14 +179,22 @@ jobs:
           base_env="$(git show "origin/$BASE_BRANCH:$ENV_FILE")" || { echo "::error::No branch $BASE_BRANCH with $ENV_FILE"; exit 1; }
           echo "previous_android=$(sed -nE 's/^ANDROID_APPSDK_VERSION="?([^"]*)"?.*/\1/p' <<<"$base_env")" >> "$GITHUB_OUTPUT"
           echo "previous_ios=$(sed -nE 's/^IOS_APPSDK_VERSION="?([^"]*)"?.*/\1/p' <<<"$base_env")" >> "$GITHUB_OUTPUT"
-          if git ls-remote --exit-code --heads origin "$BRANCH" >/dev/null; then
-            git fetch origin "$BRANCH"
-            git switch -C "$BRANCH" "origin/$BRANCH"
-            echo "Continuing $BRANCH"
-          else
-            git switch -C "$BRANCH" "origin/$BASE_BRANCH"
-            echo "Started $BRANCH from $BASE_BRANCH"
+          # Every run starts from the base branch. After earlier runs of this version it takes
+          # the next free chore/native-sdk-<version>+<n>, superseding them.
+          prefix="chore/native-sdk-$VERSION"
+          earlier="$(git ls-remote --heads origin "$prefix" "$prefix+*" | sed 's#.*refs/heads/##' \
+            | awk -v p="$prefix" '$0 == p || (index($0, p "+") == 1 && substr($0, length(p) + 2) ~ /^[0-9]+$/)')"
+          earlier="$(tr '\n' ' ' <<<"$earlier" | sed 's/ *$//')"
+          branch="$prefix"
+          if [ -n "$earlier" ]; then
+            n="$(tr ' ' '\n' <<<"$earlier" | sed -nE 's/.*\+([0-9]+)$/\1/p' | sort -n | tail -1)"
+            branch="$prefix+$(( ${n:-0} + 1 ))"
+            echo "Earlier branches of $VERSION: $earlier"
           fi
+          echo "BRANCH=$branch" >> "$GITHUB_ENV"
+          echo "earlier=$earlier" >> "$GITHUB_OUTPUT"
+          git switch -C "$branch" "origin/$BASE_BRANCH"
+          echo "Started $branch from $BASE_BRANCH"
           sed -i '' -E "s/^ANDROID_APPSDK_VERSION=.*/ANDROID_APPSDK_VERSION=\"$VERSION\"/; s/^IOS_APPSDK_VERSION=.*/IOS_APPSDK_VERSION=\"$VERSION\"/" "$ENV_FILE"
           if git diff --quiet -- "$ENV_FILE"; then
             echo "$ENV_FILE is already at $VERSION"
@@ -278,6 +287,7 @@ jobs:
           IOS_TEST_MODE: ${{ steps.native.outputs.ios_mode }}
           IOS_TEST_REF: ${{ steps.native.outputs.ios_ref }}
           AGENT_INSTRUCTIONS: ${{ github.event.inputs.instructions }}
+          EARLIER_BRANCHES: ${{ steps.branch.outputs.earlier }}
           # A headless run ends with the agent's turn, so a build left running in the background
           # would be cut off: commands run in the foreground, with room for long builds.
           CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1'
@@ -317,6 +327,9 @@ jobs:
           The previous versions are Android $NATIVE_SDK_PREVIOUS_VERSION and iOS $PREVIOUS_IOS_VERSION. The native sources are checked out at the tested refs in $DEV_ANDROID_DIR and $DEV_IOS_DIR, with their tags.
           Nobody can answer questions during this run: decide yourself, and put open questions in the report at $NATIVE_SDK_UPDATE_REPORT.
           The run ends as soon as you end your turn, so run every command in the foreground and wait for it (builds take several minutes), and only finish once the builds have passed, your changes are committed and the report is written."
+          if [ -n "$EARLIER_BRANCHES" ]; then
+            prompt+=$'\n\n'"Earlier runs for this version left the branches $EARLIER_BRANCHES on origin; this run supersedes them. You may compare with their changes (fetch them first), but verify everything yourself."
+          fi
           if [ -n "$AGENT_INSTRUCTIONS" ]; then
             prompt+=$'\n\nAdditional instructions from the person who started the run:\n'"$AGENT_INSTRUCTIONS"
           fi
@@ -374,19 +387,26 @@ jobs:
           GH_TOKEN: ${{ secrets.PAT }}
         run: |
           set -euo pipefail
-          existing="$(gh pr list --head "$BRANCH" --base "$BASE_BRANCH" --state open --json url -q '.[0].url')"
-          if [ -n "$existing" ]; then
-            echo "Updated the branch of $existing"
-            exit 0
-          fi
+          # Open PRs of earlier runs of this version (same base), which this one supersedes.
+          prefix="chore/native-sdk-$VERSION"
+          older="$(gh pr list --base "$BASE_BRANCH" --state open --limit 100 --json number,headRefName \
+            --jq '.[] | "\(.number) \(.headRefName)"' \
+            | awk -v p="$prefix" -v b="$BRANCH" '$2 != b && ($2 == p || (index($2, p "+") == 1 && substr($2, length(p) + 2) ~ /^[0-9]+$/)) { print $1 }')"
           body="$RUNNER_TEMP/pr-body.md"
           {
             if [ -f "$RUNNER_TEMP/native-sdk-update-report.md" ]; then cat "$RUNNER_TEMP/native-sdk-update-report.md"
             else echo "Native AppSDK $VERSION. No report was written; see the workflow run."; fi
             echo
+            if [ -n "$older" ]; then echo "Supersedes $(awk '{ printf "%s#%s", (NR > 1 ? ", " : ""), $1 }' <<<"$older")."; echo; fi
             echo "Workflow run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           } > "$body"
-          gh pr create --draft --base "$BASE_BRANCH" --head "$BRANCH" --title "Native AppSDK $VERSION" --body-file "$body"
+          url="$(gh pr create --draft --base "$BASE_BRANCH" --head "$BRANCH" --title "Native AppSDK $VERSION" --body-file "$body")"
+          echo "Opened $url"
+          for n in $older; do
+            gh pr comment "$n" --body "Superseded by $url, from a later run of *Native SDK update (agent)*. The branch stays."
+            gh pr close "$n"
+            echo "Closed #$n (superseded)"
+          done
 
       # Only after the checks passed: the demo is built from the agent's commits and the native
       # test builds wired above, with the same scripts as Demo App Deploy.
@@ -427,7 +447,7 @@ jobs:
         run: |
           {
             echo "## Native SDK update to $VERSION"
-            echo "- Branch: \`$BRANCH\` (publish: $PUBLISH)"
+            echo "- Branch: \`${BRANCH:-not created}\` (publish: $PUBLISH)"
             echo "- Demo deploy: $DEPLOY${DEPLOY_OUTCOME:+ ($DEPLOY_OUTCOME)}"
             echo "- Tested against: Android \`$ANDROID\`, iOS \`$IOS\`"
             echo
