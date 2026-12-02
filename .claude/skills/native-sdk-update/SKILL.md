@@ -81,6 +81,11 @@ and don't redo the earlier steps.
      documented as "(iOS only)" / "(Android only)", like `getPharmacy`.
    - New fields of models the packages map (e.g. `packages/pharmacy/ios/Pharmacy+ReactNative.swift`
      and its `IaPharmacy` type) go into the map and the type.
+   - QA options (`IaQaConfiguration`) follow the existing pattern, the same in every wrapper:
+     an option both native SDKs have (an iOS `QAFeature` case and an Android `QaConfiguration`
+     field) is a `boolean` field mapped to both, like `showTestPharmaciesInApofinder`. An
+     iOS-only `QAFeature` case is an `IaSdkQaFeature` value (the iOS-only `features` list). An
+     Android-only `QaConfiguration` field is its own field, noted as Android only.
    - Update `docs/` and the package READMEs for any changed behavior.
 6. **Verify** and fix until everything passes:
    - `yarn install --immutable || yarn install`, then typecheck each workspace you changed
