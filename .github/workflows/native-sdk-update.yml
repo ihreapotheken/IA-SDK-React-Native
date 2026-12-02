@@ -80,6 +80,9 @@ env:
   JAVA_HOME: /opt/homebrew/opt/openjdk@17
   ANDROID_HOME: /Users/nativeteam/Library/Android/sdk
   ANDROID_SDK_ROOT: /Users/nativeteam/Library/Android/sdk
+  # Single-use Gradle daemons: the runner shares its daemon registry with other jobs and
+  # checkouts, and a daemon left over from the agent's builds died under the demo deploy.
+  GRADLE_OPTS: -Dorg.gradle.daemon=false
   # Native SDK checkouts live beside the wrapper checkout, shared with Native SDK from branch.
   DEV_ANDROID_DIR: ${{ github.workspace }}/../IA-SDK-Dev-Android
   DEV_IOS_DIR: ${{ github.workspace }}/../IA-SDK-dev-ios
