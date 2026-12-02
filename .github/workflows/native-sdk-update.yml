@@ -425,11 +425,14 @@ jobs:
           ANDROID_FIREBASE_DISTRIBUTION_SERVICE_CREDENTIALS: ${{ secrets.ANDROID_FIREBASE_DISTRIBUTION_SERVICE_CREDENTIALS }}
           ANDROID_SIGNING_KEY_DATA_BASE64: ${{ secrets.ANDROID_SIGNING_KEY_DATA_BASE64 }}
           ANDROID_SIGNING_KEY_PROPERTIES: ${{ secrets.ANDROID_SIGNING_KEY_PROPERTIES }}
-          # The demo's startup settings show these as the native builds it was compiled against.
+          # The demo shows these as the native builds it was compiled against (not for a plain release).
           ANDROID_BRANCH: ${{ steps.native.outputs.android_version }}
           IOS_BRANCH: ${{ steps.native.outputs.ios_version }}
         run: |
           set -euo pipefail
+          # A plain release build is a regular demo build, so it gets no native branch label.
+          [ "${ANDROID_BRANCH:-}" != "$VERSION" ] || unset ANDROID_BRANCH
+          [ "${IOS_BRANCH:-}" != "$VERSION" ] || unset IOS_BRANCH
           echo "APPSDK_ACCESS_KEY=${APPSDK_ACCESS_KEY}" > "$DEMO_SECRETS_FILE"
           if [ "$DEPLOY" = all ] || [ "$DEPLOY" = android ]; then
             echo "$ANDROID_FIREBASE_DISTRIBUTION_SERVICE_CREDENTIALS" | base64 --decode > example/android/app/fb-distribution-service-credentials.json
