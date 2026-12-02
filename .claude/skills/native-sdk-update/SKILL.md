@@ -35,6 +35,8 @@ and don't redo the earlier steps.
   `.cache/ia-native`). Stage files by path, never `git add -A` / `git add .`.
 - Never push, open PRs or create tags; the workflow (or the developer) does that.
 - Never print secrets or environment variables holding them.
+- Run commands in the foreground and wait for them, builds included. In CI the run ends as
+  soon as you end your turn, so finish every step first.
 - Never publish a native build to mavenLocal under a plain release version such as `2.11.0`;
   local builds use the pre-release label (`2.11.0-rc.2`) or `VERSION-local.<sha>`. A fake
   `2.11.0` in `~/.m2` would shadow the real artifact later.
