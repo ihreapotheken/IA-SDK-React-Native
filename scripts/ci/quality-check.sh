@@ -12,8 +12,9 @@
 #   that import siblings already report on develop.
 # - TypeScript of the example's apps (example/packages): any error fails. The root config
 #   resolves the SDK packages to their built lib/ (stale or missing in a checkout), so this
-#   check resolves them to their sources through the packages' `source` export condition, like
-#   Metro does, and regenerates the gitignored generatedEnvConfig.ts the way Metro does.
+#   check resolves them to their sources (the `source` export condition, and a path for the
+#   interface package, which has none), like Metro does, and regenerates the gitignored
+#   generatedEnvConfig.ts the way Metro does.
 set -o pipefail
 cd "$(git rev-parse --show-toplevel)" || exit 1
 BASE_REF="${1:-${NATIVE_SDK_BASE_REF:-origin/develop}}"
@@ -62,10 +63,19 @@ root="$(pwd -P)"
   echo "::warning::Could not regenerate example/packages/shared/src/generatedEnvConfig.ts"
 tsconfig="$(mktemp -t ia-quality-tsconfig).json"
 trap 'rm -f "$tsconfig" "${tsconfig%.json}"' EXIT
+# The interface package has no `source` condition, so it is mapped to its sources directly
+# (with the root config's own mapping, which `paths` here replaces).
 cat > "$tsconfig" <<EOF
 {
   "extends": "$root/tsconfig.json",
-  "compilerOptions": { "customConditions": ["source", "react-native-strict-api"], "rootDir": "$root" },
+  "compilerOptions": {
+    "customConditions": ["source", "react-native-strict-api"],
+    "rootDir": "$root",
+    "paths": {
+      "ia-sdk-react-native": ["$root/src/index"],
+      "@ihreapotheken/ia-sdk-interface": ["$root/packages/interface/src/index.ts"]
+    }
+  },
   "include": ["$root/example/packages/**/*"],
   "exclude": ["$root/**/node_modules", "$root/**/lib"]
 }
