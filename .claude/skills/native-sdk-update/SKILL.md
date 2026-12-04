@@ -146,8 +146,8 @@ second agent reviews the result after you (see "Review").
    - a table of every new or changed wrapper API: the API, the change in the wrapper, and its
      test utility in the demo (tab or section, and the button or setting title);
    - the improvements to existing code, each with its reason;
-   - the quality check result;
-   - the build results per platform;
+   - a `## Checks` section: the quality check result and the build results per platform (the
+     `## Quality check` section belongs to the review agent);
    - open points for the reviewer (native bugs, APIs not proxied on purpose, the
      Podfile.lock follow-up, other follow-ups).
 
@@ -170,6 +170,6 @@ branch like a strict reviewer and fix what is wrong. When you are that agent:
    - improvements are small, correct and listed; nothing unrelated changed.
 3. Fix what you find in new commits (e.g. `fix: review of the native 2.11.0 update`), then
    rerun the quality check and the builds your fixes affect (step 8).
-4. Append a `## Quality check` section to the report: what you checked, what you fixed (with
+4. Append a `## Quality check` section to the end of the report: what you checked, what you fixed (with
    the commits), and what is left for the human reviewer. Don't rewrite the rest of the report,
    except to correct statements that are wrong.
