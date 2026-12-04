@@ -68,6 +68,21 @@ export function HomeTab({
           {...option('showTestPharmaciesInApofinder')}
         />
         <SwitchRow
+          title="Always recheck lab test status (QA)"
+          description="Ignores the recheck interval when a lab test list opens. On Android only in debug environments"
+          {...option('alwaysRecheckLabTestStatus')}
+        />
+        <SwitchRow
+          title="Show lab test status check button (QA)"
+          platform="ios"
+          {...option('showLabTestStatusCheckButton')}
+        />
+        <SwitchRow
+          title="Always show CardLink saved cards search bar (QA)"
+          platform="ios"
+          {...option('alwaysShowCardLinkSavedCardsSearchBar')}
+        />
+        <SwitchRow
           title="Custom UI colors"
           description="Purple monotone header and rounded buttons"
           {...option('customUiColors')}

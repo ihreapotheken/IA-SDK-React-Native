@@ -149,10 +149,29 @@ export function ServicesTab({ isInitialized }: { isInitialized: boolean }) {
             runAction(
               'Pharmacy',
               () => pharmacy().getPharmacy(),
-              (details) =>
-                details
-                  ? `${details.additionalInformation.name}\n${details.location.street}, ${details.location.postcode} ${details.location.city}\nOpen now: ${details.businessHours.isOpenNow}`
-                  : 'No pharmacy selected'
+              (details) => {
+                if (!details) {
+                  return 'No pharmacy selected';
+                }
+                const services = details.appointmentBookingServices;
+                const partner = details.medicalSupplyPartner;
+                return [
+                  details.additionalInformation.name,
+                  `${details.location.street}, ${details.location.postcode} ${details.location.city}`,
+                  `Open now: ${details.businessHours.isOpenNow}`,
+                  `Medical aid service: ${services?.allowsMedicalAid ?? 'n/a'}`,
+                  `Appointment address required: ${services?.isAddressRequired ?? 'n/a'}`,
+                  `Medical supply partner: ${
+                    partner
+                      ? `${partner.name} (ID ${partner.id}${
+                          partner.distance != null
+                            ? `, ${Math.round(partner.distance)} m`
+                            : ''
+                        })`
+                      : 'none'
+                  }`,
+                ].join('\n');
+              }
             )
           }
         />

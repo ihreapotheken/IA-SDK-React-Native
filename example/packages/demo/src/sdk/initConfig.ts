@@ -1,5 +1,10 @@
 import { APPSDK_ACCESS_KEY } from '@env';
-import { IaHeaderStyle, type InitConfig } from '@ihreapotheken/ia-sdk-core';
+import {
+  IaHeaderStyle,
+  IaSdkQaFeature,
+  type IaQaConfiguration,
+  type InitConfig,
+} from '@ihreapotheken/ia-sdk-core';
 import { CLIENT_ID, serverEnvironment } from '@ia-example/shared';
 
 /** The initialization options the Home tab switches, to test the configuration. */
@@ -8,6 +13,9 @@ export interface InitOptions {
   isImprintHandledByHostApp: boolean;
   runOnboardingIfNeeded: boolean;
   showTestPharmaciesInApofinder: boolean;
+  alwaysRecheckLabTestStatus: boolean;
+  showLabTestStatusCheckButton: boolean;
+  alwaysShowCardLinkSavedCardsSearchBar: boolean;
   customUiColors: boolean;
   hideMascotIllustrations: boolean;
   cardLinkSaveCardEnabled: boolean;
@@ -18,6 +26,9 @@ export const DEFAULT_INIT_OPTIONS: InitOptions = {
   isImprintHandledByHostApp: false,
   runOnboardingIfNeeded: false,
   showTestPharmaciesInApofinder: false,
+  alwaysRecheckLabTestStatus: false,
+  showLabTestStatusCheckButton: false,
+  alwaysShowCardLinkSavedCardsSearchBar: false,
   customUiColors: false,
   hideMascotIllustrations: false,
   cardLinkSaveCardEnabled: true,
@@ -43,6 +54,30 @@ const customColors = {
   },
 };
 
+/** The QA options switched on, or `undefined` when none is, so the SDK gets no QA configuration. */
+function buildQaConfiguration(
+  options: InitOptions
+): IaQaConfiguration | undefined {
+  const features = [
+    options.showLabTestStatusCheckButton &&
+      IaSdkQaFeature.ShowLabTestStatusCheckButton,
+    options.alwaysShowCardLinkSavedCardsSearchBar &&
+      IaSdkQaFeature.AlwaysShowCardLinkSavedCardsSearchBar,
+  ].filter((feature): feature is IaSdkQaFeature => !!feature);
+  if (
+    !options.showTestPharmaciesInApofinder &&
+    !options.alwaysRecheckLabTestStatus &&
+    features.length === 0
+  ) {
+    return undefined;
+  }
+  return {
+    showTestPharmaciesInApofinder: options.showTestPharmaciesInApofinder,
+    alwaysRecheckLabTestStatus: options.alwaysRecheckLabTestStatus,
+    features,
+  };
+}
+
 export function buildInitConfig(options: InitOptions): InitConfig {
   return {
     accessKey: APPSDK_ACCESS_KEY as string,
@@ -57,9 +92,7 @@ export function buildInitConfig(options: InitOptions): InitConfig {
       shouldShowMascotIllustrations: !options.hideMascotIllustrations,
       ...(options.customUiColors ? customColors : {}),
     },
-    qaConfiguration: options.showTestPharmaciesInApofinder
-      ? { showTestPharmaciesInApofinder: true }
-      : undefined,
+    qaConfiguration: buildQaConfiguration(options),
     cardLink: { isSaveCardEnabled: options.cardLinkSaveCardEnabled },
   };
 }
