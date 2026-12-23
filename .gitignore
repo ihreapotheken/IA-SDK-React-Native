@@ -6,7 +6,9 @@
 .expo/
 
 # VSCode
-.vscode/
+.vscode/*
+!.vscode/launch.json
+!.vscode/tasks.json
 jsconfig.json
 
 # Xcode

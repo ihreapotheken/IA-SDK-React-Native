@@ -3,6 +3,7 @@ import {
   IaHeaderStyle,
   IaSdkQaFeature,
   type IaQaConfiguration,
+  type IaQaMockSdkFeatures,
   type InitConfig,
 } from '@ihreapotheken/ia-sdk-core';
 import { CLIENT_ID, serverEnvironment } from '@ia-example/shared';
@@ -16,6 +17,8 @@ export interface InitOptions {
   alwaysRecheckLabTestStatus: boolean;
   showLabTestStatusCheckButton: boolean;
   alwaysShowCardLinkSavedCardsSearchBar: boolean;
+  enableGlobalSearch: boolean;
+  enableAppointmentBooking: boolean;
   customUiColors: boolean;
   hideMascotIllustrations: boolean;
   cardLinkSaveCardEnabled: boolean;
@@ -29,6 +32,8 @@ export const DEFAULT_INIT_OPTIONS: InitOptions = {
   alwaysRecheckLabTestStatus: false,
   showLabTestStatusCheckButton: false,
   alwaysShowCardLinkSavedCardsSearchBar: false,
+  enableGlobalSearch: false,
+  enableAppointmentBooking: false,
   customUiColors: false,
   hideMascotIllustrations: false,
   cardLinkSaveCardEnabled: true,
@@ -63,11 +68,14 @@ function buildQaConfiguration(
       IaSdkQaFeature.ShowLabTestStatusCheckButton,
     options.alwaysShowCardLinkSavedCardsSearchBar &&
       IaSdkQaFeature.AlwaysShowCardLinkSavedCardsSearchBar,
+    options.enableGlobalSearch && IaSdkQaFeature.EnableGlobalSearch,
   ].filter((feature): feature is IaSdkQaFeature => !!feature);
+  const mockSdkFeatures = buildMockSdkFeatures(options);
   if (
     !options.showTestPharmaciesInApofinder &&
     !options.alwaysRecheckLabTestStatus &&
-    features.length === 0
+    features.length === 0 &&
+    !mockSdkFeatures
   ) {
     return undefined;
   }
@@ -75,6 +83,24 @@ function buildQaConfiguration(
     showTestPharmaciesInApofinder: options.showTestPharmaciesInApofinder,
     alwaysRecheckLabTestStatus: options.alwaysRecheckLabTestStatus,
     features,
+    mockSdkFeatures,
+  };
+}
+
+/**
+ * Android's counterpart of the iOS-only QA features: mocked SDK features,
+ * which replace all the backend's feature flags (the others keep the SDK
+ * defaults), or `undefined` to use the backend's.
+ */
+function buildMockSdkFeatures(
+  options: InitOptions
+): IaQaMockSdkFeatures | undefined {
+  if (!options.enableGlobalSearch && !options.enableAppointmentBooking) {
+    return undefined;
+  }
+  return {
+    isGlobalSearchEnabled: options.enableGlobalSearch,
+    isAppointmentBookingEnabled: options.enableAppointmentBooking,
   };
 }
 

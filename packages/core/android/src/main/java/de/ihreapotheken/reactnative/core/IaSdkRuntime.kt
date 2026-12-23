@@ -190,6 +190,7 @@ object IaSdkRuntime {
     IaScreen.ApofinderScreen -> "apofinder"
     IaScreen.StartScreen -> "start"
     IaScreen.SearchScreen -> "search"
+    IaScreen.SearchInputScreen -> "searchInput"
     IaScreen.RedeemPrescription -> "redeemPrescription"
     IaScreen.ThankYouScreenCompleted -> "thankYouCompleted"
   }
@@ -233,11 +234,12 @@ object IaSdkRuntime {
 
   /**
    * Opens an SDK screen with the back and navigation hooks. Without an
-   * activity the SDK opens it in a new task.
+   * activity the SDK opens it in a new task. [focusesOnAppear] opens the
+   * search with its input focused.
    *
    * @return `false` for an unknown [screen].
    */
-  fun startSdkScreen(screen: String): Boolean {
+  fun startSdkScreen(screen: String, focusesOnAppear: Boolean = false): Boolean {
     val context = currentActivity() ?: applicationContext() ?: return false
     if (screen == "apofinder") {
       IaSdkActivity.start(
@@ -252,7 +254,7 @@ object IaSdkRuntime {
     val entryPoint = when (screen) {
       "start" -> IaScreen.StartScreen
       "cart" -> IaScreen.CartScreen
-      "search" -> IaScreen.SearchScreen
+      "search" -> if (focusesOnAppear) IaScreen.SearchInputScreen else IaScreen.SearchScreen
       "pharmacy" -> IaScreen.PharmacyScreen
       "redeemPrescription" -> IaScreen.RedeemPrescription
       else -> return false

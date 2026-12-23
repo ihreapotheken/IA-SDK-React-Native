@@ -151,6 +151,7 @@ struct IaSdkConfigurationArguments {
         case "showLabTestActivationCodeDetails": .showLabTestActivationCodeDetails
         case "showLabTestStatusCheckButton": .showLabTestStatusCheckButton
         case "alwaysShowCardLinkSavedCardsSearchBar": .alwaysShowCardLinkSavedCardsSearchBar
+        case "enableGlobalSearch": .enableGlobalSearch
         default: nil
         }
     }

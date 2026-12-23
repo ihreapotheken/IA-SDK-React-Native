@@ -348,6 +348,12 @@ export enum IaSdkNavigationTarget {
   Start = 'start',
   /** Only reported on Android. */
   Search = 'search',
+  /**
+   * Search opened by tapping a search input, with the input focused and the
+   * keyboard shown. Keep that when opening your own search. Only reported on
+   * Android.
+   */
+  SearchInput = 'searchInput',
   /** Only reported on Android. */
   RedeemPrescription = 'redeemPrescription',
   /** Only reported on Android. */
@@ -485,14 +491,33 @@ export enum IaSdkQaFeature {
   ShowLabTestActivationCodeDetails = 'showLabTestActivationCodeDetails',
   ShowLabTestStatusCheckButton = 'showLabTestStatusCheckButton',
   AlwaysShowCardLinkSavedCardsSearchBar = 'alwaysShowCardLinkSavedCardsSearchBar',
+  /**
+   * Enables Global Search even when the backend doesn't. On Android, set
+   * `mockSdkFeatures.isGlobalSearchEnabled` instead.
+   */
+  EnableGlobalSearch = 'enableGlobalSearch',
 }
 
-/** Mocked SDK features (Android). */
+/**
+ * Mocked SDK features (Android). When set, these values replace all feature
+ * flags of the backend, with the defaults below for the ones left unset.
+ */
 export interface IaQaMockSdkFeatures {
+  /** Defaults to `true`. */
   isExpressDeliveryEnabled?: boolean;
+  /** Defaults to `true`. */
   isOnlinePaymentEnabled?: boolean;
+  /** Defaults to `false`. */
   isTrackingEnabled?: boolean;
+  /** Defaults to `true`. */
   isCardLinkEnabled?: boolean;
+  /** Defaults to `false`. */
+  isAppointmentBookingEnabled?: boolean;
+  /**
+   * Global Search. Defaults to `false`. On iOS, use
+   * `IaSdkQaFeature.EnableGlobalSearch` instead.
+   */
+  isGlobalSearchEnabled?: boolean;
 }
 
 /** Mocked bundle permissions (Android). */
@@ -869,8 +894,24 @@ export enum IaProductDisplayType {
  * Options of `launchProductSearchRoute`.
  */
 export interface ProductSearchOptions {
-  /** Whether the search field is focused when the screen opens (iOS). */
+  /**
+   * Whether the search field is focused when the screen opens. On Android
+   * `true` opens the search input screen with the keyboard shown; unset or
+   * `false` opens the search screen. On iOS unset keeps the SDK default.
+   */
   focusesOnAppear?: boolean;
+}
+
+/**
+ * A product grid with products chosen by the host app, shown on an SDK
+ * screen. Product details (prices, availability) always come from the user's
+ * selected pharmacy.
+ */
+export interface IaCustomProductGrid {
+  /** Headline shown above the grid, e.g. "Empfohlene Produkte". */
+  title: string;
+  /** PZNs of the products, in display order. Blank entries are ignored. */
+  pzns: string[];
 }
 
 // ============================================================================
@@ -1337,6 +1378,16 @@ export interface IaOverTheCounterModule extends IaModule {
    * Clears the cached products of product grids (iOS only).
    */
   clearProductGridCache(): Promise<void>;
+  /**
+   * Shows a product grid with the given products on the SDK start screen,
+   * above "Aktuelle Angebote", or removes it with `null`. The grid is shown
+   * only when at least one PZN is not blank, and is kept in memory only, so
+   * set it again on every app start. Call it after `initialize`; an open
+   * start screen updates.
+   */
+  setStartScreenCustomProductGrid(
+    customProductGrid: IaCustomProductGrid | null
+  ): Promise<void>;
 }
 
 /**

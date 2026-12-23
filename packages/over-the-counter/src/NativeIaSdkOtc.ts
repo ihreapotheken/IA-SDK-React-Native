@@ -6,6 +6,10 @@ import { TurboModuleRegistry } from 'react-native';
  */
 export interface Spec extends TurboModule {
   registerModule(): void;
+  /** `customProductGrid` is `{ title, pzns }` or `null`. */
+  setStartScreenCustomProductGrid(
+    customProductGrid: Object | null
+  ): Promise<void>;
 
   // iOS only
   clearProductGridCache?(): Promise<void>;

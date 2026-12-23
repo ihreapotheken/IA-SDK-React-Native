@@ -104,7 +104,7 @@ navigation.navigate('ProductSearchModal');
 ## Platform differences
 - **`embedStyle` and `onDismiss`:** Only used on iOS. On Android the screen shows no back or close button, and the
   system back action applies.
-- **Options:** `launchApofinder({ isCancellable })` and `launchProductSearchRoute({ focusesOnAppear })` are only used on
-  iOS.
+- **Options:** `launchApofinder({ isCancellable })` is only used on iOS. `launchProductSearchRoute({ focusesOnAppear })`
+  opens the search input screen on Android when `true`.
 - **Scanners:** The prescription scanners can't be shown as screen views. On iOS use `launchPrescriptionScanner`, on
   Android open them from the redeem prescription screen.

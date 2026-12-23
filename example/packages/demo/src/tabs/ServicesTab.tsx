@@ -12,6 +12,11 @@ import {
 } from '@ihreapotheken/ia-sdk-core';
 import { ActionRow, Hint, Section } from '@ia-example/shared';
 import { runAction, runLaunch } from '../actions';
+import {
+  PRODUCT_GRID_DELAY_SECONDS,
+  ProductGridDialog,
+  type ProductGridInput,
+} from '../components/ProductGridDialog';
 import { Notice, TabScroll } from '../components/TabScroll';
 import { appearance } from '../sdk/appearance';
 import {
@@ -29,6 +34,10 @@ function ordering() {
 
 function pharmacy() {
   return iaSdk.getModule<IaPharmacyModule>(IaBaseModule.Pharmacy);
+}
+
+function overTheCounter() {
+  return iaSdk.getModule<IaOverTheCounterModule>(IaBaseModule.OverTheCounter);
 }
 
 const TRANSFER_VARIANTS: {
@@ -63,6 +72,33 @@ export function ServicesTab({ isInitialized }: { isInitialized: boolean }) {
     appearance.isHapticFeedbackEnabled
   );
   const [showsMascot, setShowsMascot] = useState(appearance.showsMascot);
+  const [isGridDialogOpen, setIsGridDialogOpen] = useState(false);
+  const [isGridPending, setIsGridPending] = useState(false);
+
+  const setCustomProductGrid = async ({
+    pzns,
+    isDelayed,
+  }: ProductGridInput) => {
+    setIsGridDialogOpen(false);
+    if (isDelayed) {
+      setIsGridPending(true);
+      await new Promise<void>((resolve) =>
+        setTimeout(resolve, PRODUCT_GRID_DELAY_SECONDS * 1000)
+      );
+      setIsGridPending(false);
+    }
+    await runAction(
+      'Custom Product Grid',
+      () =>
+        overTheCounter().setStartScreenCustomProductGrid({
+          title: 'Empfohlene Produkte',
+          pzns,
+        }),
+      () => `Set: ${pzns.join(', ')}. Open the start screen to see it.`,
+      // The alert would cover the start screen, which is open by then.
+      { alertsSuccess: !isDelayed }
+    );
+  };
 
   return (
     <TabScroll>
@@ -259,6 +295,28 @@ export function ServicesTab({ isInitialized }: { isInitialized: boolean }) {
         />
       </Section>
 
+      <Section title="Over the Counter">
+        <ActionRow
+          title="Set Start Screen Custom Product Grid"
+          description={
+            isGridPending
+              ? `Setting the grid in ${PRODUCT_GRID_DELAY_SECONDS} seconds, open the start screen now`
+              : 'Asks for the PZNs; shown above "Aktuelle Angebote"'
+          }
+          disabled={!isInitialized || isGridPending}
+          onPress={() => setIsGridDialogOpen(true)}
+        />
+        <ActionRow
+          title="Remove Start Screen Custom Product Grid"
+          disabled={!isInitialized}
+          onPress={() =>
+            runAction('Custom Product Grid', () =>
+              overTheCounter().setStartScreenCustomProductGrid(null)
+            )
+          }
+        />
+      </Section>
+
       <Section title="User">
         <ActionRow
           title="Set Guest User Data"
@@ -431,6 +489,13 @@ export function ServicesTab({ isInitialized }: { isInitialized: boolean }) {
             }
           />
         </Section>
+      )}
+
+      {isGridDialogOpen && (
+        <ProductGridDialog
+          onCancel={() => setIsGridDialogOpen(false)}
+          onSubmit={setCustomProductGrid}
+        />
       )}
     </TabScroll>
   );

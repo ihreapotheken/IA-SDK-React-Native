@@ -71,6 +71,7 @@ export type {
   CartDetailsOptions,
   TransactionSignatures,
   ProductSearchOptions,
+  IaCustomProductGrid,
   IaCardLinkModule,
   IaOrderingModule,
   IaOverTheCounterModule,
