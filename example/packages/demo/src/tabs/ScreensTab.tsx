@@ -117,9 +117,9 @@ export function ScreensTab({
         />
         <SwitchRow
           title="Focus the search field"
+          description="On Android opens the search input screen"
           value={focusesSearch}
           onValueChange={setFocusesSearch}
-          platform="ios"
         />
         <ActionRow
           title="Product Search"

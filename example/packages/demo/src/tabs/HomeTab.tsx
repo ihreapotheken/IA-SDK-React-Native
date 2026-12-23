@@ -83,6 +83,17 @@ export function HomeTab({
           {...option('alwaysShowCardLinkSavedCardsSearchBar')}
         />
         <SwitchRow
+          title="Enable Global Search (QA)"
+          description="On Android mocks the SDK features: the backend's feature flags are replaced, the others with their defaults"
+          {...option('enableGlobalSearch')}
+        />
+        <SwitchRow
+          title="Enable appointment booking (QA)"
+          description="Mocks the SDK features: the backend's feature flags are replaced, the others with their defaults"
+          platform="android"
+          {...option('enableAppointmentBooking')}
+        />
+        <SwitchRow
           title="Custom UI colors"
           description="Purple monotone header and rounded buttons"
           {...option('customUiColors')}

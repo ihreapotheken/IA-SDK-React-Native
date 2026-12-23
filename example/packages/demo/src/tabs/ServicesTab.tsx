@@ -6,6 +6,7 @@ import {
   IaTransferPrescriptionsFinishAction,
   PrescriptionInsuranceType,
   Salutation,
+  type IaCustomProductGrid,
   type IaOrderingModule,
   type IaOverTheCounterModule,
   type IaPharmacyModule,
@@ -30,6 +31,15 @@ function ordering() {
 function pharmacy() {
   return iaSdk.getModule<IaPharmacyModule>(IaBaseModule.Pharmacy);
 }
+
+function overTheCounter() {
+  return iaSdk.getModule<IaOverTheCounterModule>(IaBaseModule.OverTheCounter);
+}
+
+const TEST_CUSTOM_PRODUCT_GRID: IaCustomProductGrid = {
+  title: 'Empfohlene Produkte',
+  pzns: ['03464237', '00958281'],
+};
 
 const TRANSFER_VARIANTS: {
   label: string;
@@ -254,6 +264,30 @@ export function ServicesTab({ isInitialized }: { isInitialized: boolean }) {
           onPress={() =>
             runAction('Delete Order History', () =>
               ordering().deleteOrderHistory()
+            )
+          }
+        />
+      </Section>
+
+      <Section title="Over the Counter">
+        <ActionRow
+          title="Set Start Screen Custom Product Grid"
+          description={`"${TEST_CUSTOM_PRODUCT_GRID.title}" with ${TEST_CUSTOM_PRODUCT_GRID.pzns.join(', ')}; open the start screen`}
+          disabled={!isInitialized}
+          onPress={() =>
+            runAction('Custom Product Grid', () =>
+              overTheCounter().setStartScreenCustomProductGrid(
+                TEST_CUSTOM_PRODUCT_GRID
+              )
+            )
+          }
+        />
+        <ActionRow
+          title="Remove Start Screen Custom Product Grid"
+          disabled={!isInitialized}
+          onPress={() =>
+            runAction('Custom Product Grid', () =>
+              overTheCounter().setStartScreenCustomProductGrid(null)
             )
           }
         />
