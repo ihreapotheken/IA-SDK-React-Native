@@ -84,12 +84,12 @@ export function HomeTab({
         />
         <SwitchRow
           title="Enable Global Search (QA)"
-          description="On Android mocks the SDK features: the backend's feature flags are replaced, the others with their defaults"
+          description="On Android this mocks the SDK features: all backend feature flags are replaced, the others get their defaults"
           {...option('enableGlobalSearch')}
         />
         <SwitchRow
           title="Enable appointment booking (QA)"
-          description="Mocks the SDK features: the backend's feature flags are replaced, the others with their defaults"
+          description="Mocks the SDK features: all backend feature flags are replaced, the others get their defaults"
           platform="android"
           {...option('enableAppointmentBooking')}
         />

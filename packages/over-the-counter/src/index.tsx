@@ -25,8 +25,8 @@ export class IaModuleOverTheCounter implements IaOverTheCounterModule {
    * Launches the product search screen experience on top of the navigation stack.
    *
    * @param options.focusesOnAppear Whether the search field is focused when
-   * the screen opens. On Android `true` opens the search input screen. Unset
-   * keeps the SDK default.
+   * the screen opens. On Android `true` opens the search input screen. On iOS
+   * unset keeps the SDK default.
    */
   async launchProductSearchRoute(
     options?: ProductSearchOptions

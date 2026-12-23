@@ -897,7 +897,7 @@ export interface ProductSearchOptions {
   /**
    * Whether the search field is focused when the screen opens. On Android
    * `true` opens the search input screen with the keyboard shown; unset or
-   * `false` opens the search screen. Unset keeps the SDK default.
+   * `false` opens the search screen. On iOS unset keeps the SDK default.
    */
   focusesOnAppear?: boolean;
 }
