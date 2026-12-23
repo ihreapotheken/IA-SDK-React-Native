@@ -78,6 +78,13 @@ Start Metro first.
 Open `example/ios/IaSdkReactNativeExample.xcworkspace` and pick a scheme: `IaSdkReactNativeExample` for the demo,
 `showcase` for the showcase. Then run. Start Metro first.
 
+### From VS Code
+
+Open the repository root, start the simulator you want, then pick `Example iOS: demo` or `Example iOS: showcase` in Run and
+Debug and press F5. It starts Metro too, in its own terminal panel. After cloning, switching branches or changing the native
+SDK version, first run the `Install dependencies` task (Terminal > Run Task). No extension is needed. JavaScript breakpoints don't
+work in VS Code this way; press `j` in the Metro terminal to open React Native DevTools.
+
 ## Release builds
 
 Release builds bundle the JavaScript, so they run without Metro.

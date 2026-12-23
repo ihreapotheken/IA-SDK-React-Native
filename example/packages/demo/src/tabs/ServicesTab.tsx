@@ -6,13 +6,17 @@ import {
   IaTransferPrescriptionsFinishAction,
   PrescriptionInsuranceType,
   Salutation,
-  type IaCustomProductGrid,
   type IaOrderingModule,
   type IaOverTheCounterModule,
   type IaPharmacyModule,
 } from '@ihreapotheken/ia-sdk-core';
 import { ActionRow, Hint, Section } from '@ia-example/shared';
 import { runAction, runLaunch } from '../actions';
+import {
+  PRODUCT_GRID_DELAY_SECONDS,
+  ProductGridDialog,
+  type ProductGridInput,
+} from '../components/ProductGridDialog';
 import { Notice, TabScroll } from '../components/TabScroll';
 import { appearance } from '../sdk/appearance';
 import {
@@ -35,11 +39,6 @@ function pharmacy() {
 function overTheCounter() {
   return iaSdk.getModule<IaOverTheCounterModule>(IaBaseModule.OverTheCounter);
 }
-
-const TEST_CUSTOM_PRODUCT_GRID: IaCustomProductGrid = {
-  title: 'Empfohlene Produkte',
-  pzns: ['03464237', '00958281'],
-};
 
 const TRANSFER_VARIANTS: {
   label: string;
@@ -73,6 +72,33 @@ export function ServicesTab({ isInitialized }: { isInitialized: boolean }) {
     appearance.isHapticFeedbackEnabled
   );
   const [showsMascot, setShowsMascot] = useState(appearance.showsMascot);
+  const [isGridDialogOpen, setIsGridDialogOpen] = useState(false);
+  const [isGridPending, setIsGridPending] = useState(false);
+
+  const setCustomProductGrid = async ({
+    pzns,
+    isDelayed,
+  }: ProductGridInput) => {
+    setIsGridDialogOpen(false);
+    if (isDelayed) {
+      setIsGridPending(true);
+      await new Promise<void>((resolve) =>
+        setTimeout(resolve, PRODUCT_GRID_DELAY_SECONDS * 1000)
+      );
+      setIsGridPending(false);
+    }
+    await runAction(
+      'Custom Product Grid',
+      () =>
+        overTheCounter().setStartScreenCustomProductGrid({
+          title: 'Empfohlene Produkte',
+          pzns,
+        }),
+      () => `Set: ${pzns.join(', ')}. Open the start screen to see it.`,
+      // The alert would cover the start screen, which is open by then.
+      { alertsSuccess: !isDelayed }
+    );
+  };
 
   return (
     <TabScroll>
@@ -272,15 +298,13 @@ export function ServicesTab({ isInitialized }: { isInitialized: boolean }) {
       <Section title="Over the Counter">
         <ActionRow
           title="Set Start Screen Custom Product Grid"
-          description={`"${TEST_CUSTOM_PRODUCT_GRID.title}" with ${TEST_CUSTOM_PRODUCT_GRID.pzns.join(', ')}; open the start screen`}
-          disabled={!isInitialized}
-          onPress={() =>
-            runAction('Custom Product Grid', () =>
-              overTheCounter().setStartScreenCustomProductGrid(
-                TEST_CUSTOM_PRODUCT_GRID
-              )
-            )
+          description={
+            isGridPending
+              ? `Setting the grid in ${PRODUCT_GRID_DELAY_SECONDS} seconds, open the start screen now`
+              : 'Asks for the PZNs; shown above "Aktuelle Angebote"'
           }
+          disabled={!isInitialized || isGridPending}
+          onPress={() => setIsGridDialogOpen(true)}
         />
         <ActionRow
           title="Remove Start Screen Custom Product Grid"
@@ -465,6 +489,13 @@ export function ServicesTab({ isInitialized }: { isInitialized: boolean }) {
             }
           />
         </Section>
+      )}
+
+      {isGridDialogOpen && (
+        <ProductGridDialog
+          onCancel={() => setIsGridDialogOpen(false)}
+          onSubmit={setCustomProductGrid}
+        />
       )}
     </TabScroll>
   );

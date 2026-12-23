@@ -1,0 +1,31 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      // Run it once after cloning, and again after switching branches or changing the native SDK version (Terminal > Run
+      // Task). --repo-update fetches new IA-SDK-iOS versions.
+      "label": "Install dependencies",
+      "type": "shell",
+      "command": "yarn install && cd example/ios && bundle install && bundle exec pod install --repo-update",
+      "problemMatcher": []
+    },
+    {
+      // Serves both flavors and keeps running between launches. If port 8081 is taken (e.g. Metro already runs in
+      // another terminal), the launch continues with that server.
+      "label": "Metro",
+      "type": "shell",
+      "command": "yarn start",
+      "options": { "cwd": "${workspaceFolder}/example" },
+      "isBackground": true,
+      "presentation": { "panel": "dedicated", "reveal": "silent" },
+      "problemMatcher": {
+        "pattern": { "regexp": "^__no_problems__$", "file": 1, "message": 0 },
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": "Starting dev server",
+          "endsPattern": "Dev server ready|EADDRINUSE|already running"
+        }
+      }
+    }
+  ]
+}

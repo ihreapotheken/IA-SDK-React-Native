@@ -1,0 +1,23 @@
+{
+  // Runs the example app from the repository root, one configuration per flavor (see example/README.md). No extension
+  // needed. To choose the simulator, start it before launching. Metro runs in its own terminal panel, see tasks.json.
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Example iOS: demo",
+      "type": "node-terminal",
+      "request": "launch",
+      "cwd": "${workspaceFolder}",
+      "command": "sh scripts/run-ios-simulator.sh demo",
+      "preLaunchTask": "Metro"
+    },
+    {
+      "name": "Example iOS: showcase",
+      "type": "node-terminal",
+      "request": "launch",
+      "cwd": "${workspaceFolder}",
+      "command": "sh scripts/run-ios-simulator.sh showcase",
+      "preLaunchTask": "Metro"
+    }
+  ]
+}
