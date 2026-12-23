@@ -51,8 +51,15 @@ Access the module after initialization:
 ```typescript
 const otc = iaSdk.getModule<IaOverTheCounterModule>(IaBaseModule.OverTheCounter);
 
-await otc.launchProductSearchRoute({ focusesOnAppear: true }); // focusesOnAppear: iOS
+await otc.launchProductSearchRoute({ focusesOnAppear: true });
 await otc.clearProductGridCache();                             // iOS
+
+// A grid with your own products on the start screen, above "Aktuelle Angebote".
+// Kept in memory only: set it after every initialize. `null` removes it.
+await otc.setStartScreenCustomProductGrid({
+  title: 'Empfohlene Produkte',
+  pzns: ['03464237', '00958281'],
+});
 ```
 
 ## Components

@@ -9,21 +9,21 @@ PODS:
   - hermes-engine (0.81.1):
     - hermes-engine/Pre-built (= 0.81.1)
   - hermes-engine/Pre-built (0.81.1)
-  - IACardLink (2.11.0):
+  - IACardLink (2.12.0):
     - GematikOpenSSL (= 4.3.1)
-    - IACore (= 2.11.0)
-  - IACore (2.11.0):
-    - IOSKit (= 2.11.0)
-  - IAIntegrations (2.11.0):
-    - IACore (= 2.11.0)
-  - IAOrdering (2.11.0):
-    - IACore (= 2.11.0)
-  - IAOverTheCounter (2.11.0):
-    - IACore (= 2.11.0)
-  - IAPharmacy (2.11.0):
-    - IACore (= 2.11.0)
-  - IAPrescription (2.11.0):
-    - IACore (= 2.11.0)
+    - IACore (= 2.12.0)
+  - IACore (2.12.0):
+    - IOSKit (= 2.12.0)
+  - IAIntegrations (2.12.0):
+    - IACore (= 2.12.0)
+  - IAOrdering (2.12.0):
+    - IACore (= 2.12.0)
+  - IAOverTheCounter (2.12.0):
+    - IACore (= 2.12.0)
+  - IAPharmacy (2.12.0):
+    - IACore (= 2.12.0)
+  - IAPrescription (2.12.0):
+    - IACore (= 2.12.0)
   - IaSdkCardLink (1.0.0):
     - boost
     - DoubleConversion
@@ -31,7 +31,7 @@ PODS:
     - fmt
     - glog
     - hermes-engine
-    - IACardLink (= 2.11.0)
+    - IACardLink (= 2.12.0)
     - IaSdkCore
     - RCT-Folly
     - RCT-Folly/Fabric
@@ -61,7 +61,7 @@ PODS:
     - fmt
     - glog
     - hermes-engine
-    - IAIntegrations (= 2.11.0)
+    - IAIntegrations (= 2.12.0)
     - RCT-Folly
     - RCT-Folly/Fabric
     - RCTRequired
@@ -90,7 +90,7 @@ PODS:
     - fmt
     - glog
     - hermes-engine
-    - IAOrdering (= 2.11.0)
+    - IAOrdering (= 2.12.0)
     - IaSdkCore
     - RCT-Folly
     - RCT-Folly/Fabric
@@ -120,7 +120,7 @@ PODS:
     - fmt
     - glog
     - hermes-engine
-    - IAOverTheCounter (= 2.11.0)
+    - IAOverTheCounter (= 2.12.0)
     - IaSdkCore
     - RCT-Folly
     - RCT-Folly/Fabric
@@ -150,7 +150,7 @@ PODS:
     - fmt
     - glog
     - hermes-engine
-    - IAPharmacy (= 2.11.0)
+    - IAPharmacy (= 2.12.0)
     - IaSdkCore
     - RCT-Folly
     - RCT-Folly/Fabric
@@ -180,7 +180,7 @@ PODS:
     - fmt
     - glog
     - hermes-engine
-    - IAPrescription (= 2.11.0)
+    - IAPrescription (= 2.12.0)
     - IaSdkCore
     - RCT-Folly
     - RCT-Folly/Fabric
@@ -203,7 +203,7 @@ PODS:
     - ReactCommon/turbomodule/core
     - SocketRocket
     - Yoga
-  - IOSKit (2.11.0)
+  - IOSKit (2.12.0)
   - RCT-Folly (2024.11.18.00):
     - boost
     - DoubleConversion
@@ -2806,20 +2806,20 @@ SPEC CHECKSUMS:
   GematikOpenSSL: e0c7ed81c689ef7747104e8c22ab8846a1910ba1
   glog: 5683914934d5b6e4240e497e0f4a3b42d1854183
   hermes-engine: 4f8246b1f6d79f625e0d99472d1f3a71da4d28ca
-  IACardLink: 9d5551c4d2724bf19e74f901ec563b5be47197f6
-  IACore: 1bbb4b219793beebe6c88416b69d7194087d65eb
-  IAIntegrations: e04a8b4800c65ea79778f76f7e7c305f17ad96cf
-  IAOrdering: 2426463a0bb61dad01a6e77d52346522154669f9
-  IAOverTheCounter: 2ebba2760f3bdbb4940cd2bb5951eda4cdb086ca
-  IAPharmacy: 5f14a19db120bb1e00f1c525f43ea97f68691fa2
-  IAPrescription: 7a25c0dcbc26794c9759b05d9a57f76107b49f7c
-  IaSdkCardLink: cefd85731fcbcaab15644978ba79de55324a72e1
-  IaSdkCore: 5fdaf8a84c4abbbd0cdca2d5570b0e9fc32371db
-  IaSdkOrdering: 1a8635172fff2151080793fdbd88b0b1fc846b1b
-  IaSdkOtc: 010f10c6fc363d2d5b54fe67a8a5dc6fdcd84d9f
-  IaSdkPharmacy: 25794d6e6f1ce98ef66babf74c7844b87455b8bd
-  IaSdkPrescription: 5efd3a4d3271cb590bf2171d8ab14ff013d8245a
-  IOSKit: 8088de8c387848909d062c4be69bbaae9712984a
+  IACardLink: 16578d9c7c51312dbdae4f1145c1d41f11e1891b
+  IACore: a6e02e3dabc68729f1dda80c44b80594c1aa949f
+  IAIntegrations: c75752904d772ccb5873b0bc5e435470faf56c7a
+  IAOrdering: ac7054c1798ff0b50fef45ed5cdf7bb4004d66bf
+  IAOverTheCounter: 7d7d3843aba536ce2b0b904f04764e82ea041c7c
+  IAPharmacy: 47ee4a355f38de47cd64a12757fb2c1dcc70fb10
+  IAPrescription: eec2670a387467c795c60568f6067adf154f7cc0
+  IaSdkCardLink: 6f0b142dc25b381944f7e954fb2c968f1516d3c5
+  IaSdkCore: c762e1d7bf589674a52ae7aebec4b68724382e9c
+  IaSdkOrdering: f6c2f3490d55a55872e59b34f29c726acc15bd37
+  IaSdkOtc: ccd2875d551c9c746b09bffca5ef44404a0f7b71
+  IaSdkPharmacy: cb28f47aaf8d56741ed5d392650821cf03584f62
+  IaSdkPrescription: e42ffd02b7e27d9ab7bf553d376bd9b7cdf88c09
+  IOSKit: 83e75463176ad4a231754f83a9499f1076c73272
   RCT-Folly: 846fda9475e61ec7bcbf8a3fe81edfcaeb090669
   RCTDeprecation: c4b9e2fd0ab200e3af72b013ed6113187c607077
   RCTRequired: e97dd5dafc1db8094e63bc5031e0371f092ae92a

@@ -36,4 +36,8 @@ The product search screen embedded in a tab bar with `IaSdkScreenView`.
 > Read [Presentation](../presentation.md) in order to understand how IA SDK screens can be presented in your app.
 
 ## Platform differences
-- **focusesOnAppear:** Only used on iOS.
+- **focusesOnAppear:** On Android `true` opens the SDK's search input screen, with the input focused and the keyboard
+  shown; otherwise the search screen opens.
+- **Global Search:** The SDK shows Global Search instead of the product search when the backend enables it. For QA,
+  enable it with `IaSdkQaFeature.EnableGlobalSearch` (iOS) or `mockSdkFeatures.isGlobalSearchEnabled` (Android) in
+  `qaConfiguration`.

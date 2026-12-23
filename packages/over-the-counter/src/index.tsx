@@ -1,4 +1,5 @@
 import type {
+  IaCustomProductGrid,
   IaOverTheCounterModule,
   ProductSearchOptions,
 } from '@ihreapotheken/ia-sdk-interface';
@@ -24,7 +25,8 @@ export class IaModuleOverTheCounter implements IaOverTheCounterModule {
    * Launches the product search screen experience on top of the navigation stack.
    *
    * @param options.focusesOnAppear Whether the search field is focused when
-   * the screen opens (iOS). Unset keeps the SDK default.
+   * the screen opens. On Android `true` opens the search input screen. Unset
+   * keeps the SDK default.
    */
   async launchProductSearchRoute(
     options?: ProductSearchOptions
@@ -46,6 +48,25 @@ export class IaModuleOverTheCounter implements IaOverTheCounterModule {
     }
     return IaSdkOtcNative.clearProductGridCache!();
   }
+
+  /**
+   * Shows a product grid with the given products on the SDK start screen,
+   * above "Aktuelle Angebote", or removes it with `null`.
+   *
+   * The grid is shown only when at least one PZN is not blank. It is kept in
+   * memory only, so set it again on every app start. Call it after
+   * `initialize`, for example once the PZNs have loaded: an open start screen
+   * updates.
+   */
+  async setStartScreenCustomProductGrid(
+    customProductGrid: IaCustomProductGrid | null
+  ): Promise<void> {
+    return IaSdkOtcNative.setStartScreenCustomProductGrid(
+      customProductGrid
+        ? { title: customProductGrid.title, pzns: customProductGrid.pzns }
+        : null
+    );
+  }
 }
 
 export default IaModuleOverTheCounter;
@@ -53,4 +74,7 @@ export default IaModuleOverTheCounter;
 export { IaProductGrid } from './IaProductGrid';
 export type { IaProductGridProps } from './IaProductGrid';
 export { IaProductDisplayType } from '@ihreapotheken/ia-sdk-interface';
-export type { ProductSearchOptions } from '@ihreapotheken/ia-sdk-interface';
+export type {
+  IaCustomProductGrid,
+  ProductSearchOptions,
+} from '@ihreapotheken/ia-sdk-interface';

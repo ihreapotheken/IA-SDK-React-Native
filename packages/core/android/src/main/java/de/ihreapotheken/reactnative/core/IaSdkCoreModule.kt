@@ -354,7 +354,8 @@ class IaSdkCoreModule(
       return
     }
     runSdkCall("launchScreen", promise) {
-      if (!IaSdkRuntime.startSdkScreen(screen)) {
+      val focusesOnAppear = options?.getBooleanOrNull("focusesOnAppear") == true
+      if (!IaSdkRuntime.startSdkScreen(screen, focusesOnAppear)) {
         throw IllegalArgumentException("Unknown screen: $screen")
       }
       null
@@ -576,6 +577,8 @@ class IaSdkCoreModule(
           isOnlinePaymentEnabled = it.getBooleanOrNull("isOnlinePaymentEnabled") != false,
           isTrackingEnabled = it.getBooleanOrNull("isTrackingEnabled") == true,
           isCardLinkEnabled = it.getBooleanOrNull("isCardLinkEnabled") != false,
+          isAppointmentBookingEnabled = it.getBooleanOrNull("isAppointmentBookingEnabled") == true,
+          isGlobalSearchEnabled = it.getBooleanOrNull("isGlobalSearchEnabled") == true,
         )
       },
       mockBundlePermissionsSettings = mockBundlePermissions?.let {
