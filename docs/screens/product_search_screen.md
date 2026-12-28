@@ -7,6 +7,8 @@ This screen serves as a starting point for product search. It offers following f
 * **Cart integration:** The cart is integrated into the list and details if `@ihreapotheken/ia-sdk-ordering` is
   registered.
 * **Product scanner:** Users can simply scan the product instead of searching it.
+* **Global Search:** New search experience with frequently searched terms, search suggestions and redesigned search
+  results. It replaces the search screen above when it is enabled for your client in the backend.
 
 The product search screen is part of the `@ihreapotheken/ia-sdk-over-the-counter` package.
 
@@ -38,6 +40,5 @@ The product search screen embedded in a tab bar with `IaSdkScreenView`.
 ## Platform differences
 - **focusesOnAppear:** On Android `true` opens the SDK's search input screen, with the input focused and the keyboard
   shown; otherwise the search screen opens.
-- **Global Search:** The SDK shows Global Search instead of the product search when the backend enables it. For QA,
-  enable it with `IaSdkQaFeature.EnableGlobalSearch` (iOS) or `mockSdkFeatures.isGlobalSearchEnabled` (Android) in
-  `qaConfiguration`.
+- **Global Search:** For QA, enable it with `IaSdkQaFeature.EnableGlobalSearch` (iOS) or
+  `mockSdkFeatures.isGlobalSearchEnabled` (Android) in `qaConfiguration`.

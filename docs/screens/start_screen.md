@@ -28,5 +28,26 @@ The start screen embedded in a tab bar with `IaSdkScreenView`.
 </Tab.Navigator>
 ```
 
+## Custom product grid
+You can recommend your own products on the start screen. The grid is shown above "Aktuelle Angebote" and has the same
+"Mehr laden" and "Alle ansehen" actions as the other product grids there.
+
+```typescript
+const overTheCounter = iaSdk.getModule<IaOverTheCounterModule>(IaBaseModule.OverTheCounter);
+await overTheCounter.setStartScreenCustomProductGrid({
+  title: 'Empfohlene Produkte',
+  pzns: ['03464237', '00958281'],
+});
+```
+
+- Requires the `@ihreapotheken/ia-sdk-over-the-counter` package. You can call it any time after `initialize`, e.g. once
+  the PZNs have loaded from your backend. On Android earlier calls fail with an error.
+- Products are shown in the order of the given PZNs. Blank PZNs are ignored, and the grid is shown only if at least one
+  PZN is not blank.
+- Product details (e.g. price and availability) always come from the user's selected pharmacy.
+- If the start screen is already open, it updates.
+- The grid is kept in memory only, it is not remembered after the app is restarted.
+- Pass `null` to remove the grid.
+
 > [!NOTE]
 > Read [Presentation](../presentation.md) in order to understand how IA SDK screens can be presented in your app.

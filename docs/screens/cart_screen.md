@@ -8,7 +8,10 @@ the update.
 * **Empty cart screen:** When the cart is empty it shows recommended products and products of the month. It allows
   users to add products and prescriptions.
 * **Cart screen:** Overview of all products and prescriptions in the cart, including cost section.
-* **Checkout screen:** Delivery and payment options, product overview, prescription overview, and the cost section.
+* **Checkout:** Multi-step flow in which users:
+  * choose the delivery option, including date and time slot for "Botendienst"
+  * choose the payment option
+  * review the order in a summary and place it
 * **PayPal payment:** In-app PayPal integration.
 * **Thank You screen:** Overview of the order.
 

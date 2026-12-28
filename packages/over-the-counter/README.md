@@ -55,7 +55,7 @@ await otc.launchProductSearchRoute({ focusesOnAppear: true });
 await otc.clearProductGridCache();                             // iOS
 
 // A grid with your own products on the start screen, above "Aktuelle Angebote".
-// Kept in memory only: set it after every initialize. `null` removes it.
+// Can be called any time after initialize. Kept in memory only. `null` removes it.
 await otc.setStartScreenCustomProductGrid({
   title: 'Empfohlene Produkte',
   pzns: ['03464237', '00958281'],

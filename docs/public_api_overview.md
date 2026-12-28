@@ -70,7 +70,8 @@ See [SDK Interaction](interaction.md).
 - `launchProductSearchRoute(options)` - Shows the [Product Search Screen](screens/product_search_screen.md)
 - `clearProductGridCache()` - Clears the cached products of product grids (iOS only)
 - `setStartScreenCustomProductGrid(grid)` - Shows a grid with your own products (`{ title, pzns }`) on the start screen,
-  above "Aktuelle Angebote"; `null` removes it. Kept in memory only, so set it after every `initialize`
+  above "Aktuelle Angebote"; `null` removes it. Can be called any time after `initialize`, see
+  [Custom product grid](screens/start_screen.md#custom-product-grid)
 - `IaProductGrid` - Inline component that shows a grid of products, see [IaProductGrid](components/product_grid.md)
 
 ## @ihreapotheken/ia-sdk-ordering
