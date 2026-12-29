@@ -1856,6 +1856,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@ihreapotheken/ia-sdk-cardlink@workspace:packages/cardlink"
   dependencies:
+    "@ihreapotheken/ia-sdk-core": "workspace:*"
     "@ihreapotheken/ia-sdk-interface": "workspace:*"
     "@react-native-community/cli": "npm:20.0.1"
     "@react-native/babel-preset": "npm:0.81.1"
@@ -1946,6 +1947,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@ihreapotheken/ia-sdk-pharmacy@workspace:packages/pharmacy"
   dependencies:
+    "@ihreapotheken/ia-sdk-core": "workspace:*"
     "@ihreapotheken/ia-sdk-interface": "workspace:*"
     "@react-native-community/cli": "npm:20.0.1"
     "@react-native/babel-preset": "npm:0.81.1"
@@ -1966,6 +1968,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@ihreapotheken/ia-sdk-prescription@workspace:packages/prescription"
   dependencies:
+    "@ihreapotheken/ia-sdk-core": "workspace:*"
     "@ihreapotheken/ia-sdk-interface": "workspace:*"
     "@react-native-community/cli": "npm:20.0.1"
     "@react-native/babel-preset": "npm:0.81.1"
